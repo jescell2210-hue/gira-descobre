@@ -1,0 +1,2061 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Jogo Bíblico da Roda</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm" || target === "display_glasses") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0a1230; --navy2:#111c4d; --panel:rgba(20,30,78,.82); --panel2:rgba(255,255,255,.08);
+    --ink:#ffffff; --muted:#c3cdf5; --gold:#ffc61a; --gold2:#ff9d00; --pink:#ff4f8b;
+    --blue:#2ea8ff; --green:#2ee06f; --purple:#9b5cff; --red:#ff4757;
+    --radius:22px;
+    --shadow:0 18px 44px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--ink); background:var(--navy);
+    min-height:100dvh; overflow-x:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,textarea{font:inherit}
+  button{cursor:pointer;border:0;color:inherit}
+  button:disabled{cursor:not-allowed}
+  :focus-visible{outline:4px solid #fff;outline-offset:3px;border-radius:10px}
+  h1,h2,h3,.display{font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+
+  /* ---------- palco ---------- */
+  .stage{position:fixed;inset:0;z-index:-2;background:
+    radial-gradient(1100px 560px at 50% -12%, #3550b8 0%, rgba(53,80,184,0) 62%),
+    radial-gradient(800px 500px at 8% 108%, rgba(255,79,139,.30), rgba(255,79,139,0) 60%),
+    radial-gradient(800px 500px at 94% 108%, rgba(46,168,255,.30), rgba(46,168,255,0) 60%),
+    linear-gradient(180deg,#0d1747 0%, #0a1230 55%, #070d26 100%);}
+  .beams{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+  .beams i{position:absolute;top:-22%;width:180px;height:85%;opacity:.16;filter:blur(6px);
+    background:linear-gradient(180deg,#ffe98a,rgba(255,233,138,0));clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
+    transform-origin:50% 0;animation:sway 9s ease-in-out infinite alternate}
+  .beams i:nth-child(1){left:6%;transform:rotate(14deg)}
+  .beams i:nth-child(2){left:44%;animation-delay:-3s}
+  .beams i:nth-child(3){right:6%;transform:rotate(-14deg);animation-delay:-6s}
+  @keyframes sway{from{rotate:-5deg}to{rotate:5deg}}
+  .stars{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55}
+  .stars i{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;animation:twinkle 2.6s ease-in-out infinite}
+  @keyframes twinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1.25)}}
+
+  .wrap{max-width:1440px;margin:0 auto;padding:18px clamp(12px,2.4vw,34px) 26px}
+  .hidden{display:none!important}
+
+  /* ---------- botões ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;
+    padding:11px 22px;border-radius:999px;font-weight:900;font-size:1rem;letter-spacing:.01em;
+    transition:transform .15s ease,filter .15s ease,opacity .15s ease;text-decoration:none}
+  .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.07)}
+  .btn:active:not(:disabled){transform:translateY(0) scale(.98)}
+  .btn-gold{background:linear-gradient(180deg,#ffd94d,#ffab00);color:#4a2c00;
+    box-shadow:0 6px 0 #b96f00,0 16px 30px rgba(255,171,0,.35)}
+  .btn-gold:hover:not(:disabled){box-shadow:0 8px 0 #b96f00,0 20px 34px rgba(255,171,0,.4)}
+  .btn-gold:disabled{opacity:.45;box-shadow:0 4px 0 #7a5a12}
+  .btn-pink{background:linear-gradient(180deg,#ff77a8,#f2337a);color:#fff;box-shadow:0 6px 0 #a81a4e,0 16px 30px rgba(242,51,122,.35)}
+  .btn-ghost{background:rgba(255,255,255,.10);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.28)}
+  .btn-ghost:hover:not(:disabled){background:rgba(255,255,255,.18)}
+  .btn svg{width:20px;height:20px;flex:none}
+  .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;
+    background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 2px rgba(255,255,255,.28);transition:background .15s,transform .15s}
+  .icon-btn:hover{background:rgba(255,255,255,.2);transform:translateY(-1px)}
+  .icon-btn svg{width:22px;height:22px}
+  .icon-btn[aria-pressed="false"]{opacity:.55}
+
+  /* ---------- tela inicial ---------- */
+  .setup{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(18px,3.5vw,52px);align-items:center;
+    min-height:calc(100dvh - 128px)}
+  .hero{text-align:left}
+  .hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(255,198,26,.16);color:#ffe27a;
+    box-shadow:inset 0 0 0 2px rgba(255,198,26,.5);padding:7px 16px;border-radius:999px;font-weight:900;font-size:.92rem}
+  .hero-badge svg{width:18px;height:18px}
+  .hero h1{margin:16px 0 6px;font-size:clamp(2.6rem,6.2vw,5rem);line-height:.98;font-weight:800;letter-spacing:.005em}
+  .hero h1 .gira{color:var(--gold);text-shadow:0 4px 0 rgba(185,111,0,.55)}
+  .hero h1 .descobre{color:#7dd0ff;text-shadow:0 4px 0 rgba(20,90,160,.55)}
+  .hero p.lead{margin:10px 0 22px;font-size:clamp(1.05rem,1.7vw,1.3rem);font-weight:700;color:var(--muted);max-width:34ch;line-height:1.45}
+  .steps{display:grid;gap:12px;max-width:520px}
+  .step{display:flex;gap:14px;align-items:center;background:var(--panel2);border-radius:18px;padding:12px 16px;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+  .step b.num{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+    font-family:"Baloo 2",sans-serif;font-size:1.25rem;color:#fff}
+  .step:nth-child(1) b.num{background:var(--pink)} .step:nth-child(2) b.num{background:var(--blue)}
+  .step:nth-child(3) b.num{background:#1db954}
+  .step span{font-weight:800;font-size:1.02rem;line-height:1.3}
+  .step small{display:block;color:var(--muted);font-weight:700}
+
+  .config{background:var(--panel);border-radius:28px;padding:clamp(18px,2.6vw,30px);box-shadow:var(--shadow);
+    border:2px solid rgba(255,255,255,.16);backdrop-filter:blur(6px)}
+  .config-wheel{display:flex;justify-content:center;margin:-6px 0 4px}
+  .config h2{margin:2px 0 4px;text-align:center;font-size:1.7rem}
+  .config .sub{text-align:center;color:var(--muted);font-weight:700;margin:0 0 18px}
+  .field-label{display:block;font-weight:900;margin:16px 0 9px;font-size:.98rem}
+  .seg{display:flex;gap:10px}
+  .seg button{flex:1;min-height:52px;border-radius:16px;background:rgba(255,255,255,.08);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);font-weight:900;font-size:1.05rem;transition:all .15s}
+  .seg button[aria-pressed="true"]{background:linear-gradient(180deg,#ffd94d,#ffab00);color:#4a2c00;
+    box-shadow:0 5px 0 #b96f00}
+  .team-inputs{display:grid;gap:10px}
+  .team-field{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.07);
+    border-radius:16px;padding:8px 8px 8px 14px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.16)}
+  .team-dot{flex:none;width:26px;height:26px;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 0 0 3px rgba(255,255,255,.35)}
+  .team-field input{flex:1;min-width:0;background:transparent;border:0;color:#fff;font-weight:900;font-size:1.08rem;
+    padding:9px 4px;outline:none}
+  .team-field input::placeholder{color:#8fa0dd}
+  .team-field:focus-within{box-shadow:inset 0 0 0 2.5px var(--gold)}
+  .start-btn{width:100%;margin-top:22px;min-height:64px;font-size:1.3rem;font-family:"Baloo 2",sans-serif}
+  .config .fine{text-align:center;color:var(--muted);font-weight:700;font-size:.9rem;margin:13px 0 0}
+
+  /* ---------- roda ---------- */
+  .wheel-shell{position:relative;flex:none}
+  .wheel-ring{position:absolute;inset:0;border-radius:50%;
+    background:radial-gradient(circle at 50% 42%,#2a3c96,#141f57 72%);
+    box-shadow:0 22px 50px rgba(0,0,0,.55),inset 0 0 0 4px rgba(255,255,255,.14)}
+  .bulb{position:absolute;width:4.6%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+    background:#fff3b0;box-shadow:0 0 12px 3px rgba(255,214,64,.85);animation:bulbA .9s steps(1) infinite}
+  .bulb.alt{animation-name:bulbB}
+  @keyframes bulbA{0%,49%{opacity:1}50%,100%{opacity:.25}}
+  @keyframes bulbB{0%,49%{opacity:.25}50%,100%{opacity:1}}
+  .wheel-rotor{position:absolute;inset:6.5%;will-change:transform}
+  .wheel-rotor svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 16px rgba(0,0,0,.4))}
+  .wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:21%;aspect-ratio:1;border-radius:50%;
+    background:radial-gradient(circle at 38% 32%,#fff2b8,#ffc61a 55%,#f08c00);
+    box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 0 0 4px rgba(255,255,255,.65);
+    display:grid;place-items:center;color:#7a4a00;z-index:3}
+  .wheel-hub svg{width:56%;height:56%}
+  .pointer{position:absolute;left:50%;top:-1.5%;transform:translateX(-50%);z-index:4;width:11%;
+    filter:drop-shadow(0 5px 6px rgba(0,0,0,.5))}
+  .pointer svg{display:block;width:100%}
+  .wheel-mini{width:min(210px,52vw);aspect-ratio:1}
+  .wheel-mini .wheel-rotor{animation:slowspin 26s linear infinite}
+  @keyframes slowspin{to{transform:rotate(360deg)}}
+
+  /* ---------- jogo ---------- */
+  .topbar{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .brand{display:flex;align-items:center;gap:10px;font-family:"Baloo 2",sans-serif;font-weight:800;
+    font-size:clamp(1.15rem,2.4vw,1.6rem);line-height:1}
+  .brand .mark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#4a2c00;
+    background:linear-gradient(160deg,#ffd94d,#ff9d00);box-shadow:0 5px 0 #b96f00;flex:none}
+  .brand .mark svg{width:25px;height:25px}
+  .brand small{display:block;font-family:"Nunito",sans-serif;font-size:.72rem;font-weight:900;color:var(--muted);
+    letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
+  .topbar .spacer{flex:1}
+  .round-pill{background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);
+    border-radius:999px;padding:10px 18px;font-weight:900;white-space:nowrap}
+  .round-pill b{color:var(--gold)}
+
+  .scoreboard{display:grid;gap:12px;margin-bottom:16px}
+  .scoreboard.n2{grid-template-columns:1fr 1fr}
+  .scoreboard.n3{grid-template-columns:1fr 1fr 1fr}
+  .team-card{position:relative;border-radius:20px;padding:13px 18px 12px;overflow:hidden;
+    background:var(--panel);border:2.5px solid rgba(255,255,255,.16);transition:all .25s ease}
+  .team-card::before{content:"";position:absolute;inset:0 0 auto;height:7px;background:var(--tc)}
+  .team-card .tname{display:flex;align-items:center;gap:9px;font-weight:900;font-size:clamp(.98rem,1.9vw,1.25rem);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .team-card .tname .team-dot{width:20px;height:20px}
+  .team-card .tscore{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(1.9rem,4.4vw,3rem);line-height:1.05}
+  .team-card .tscore small{font-size:.42em;color:var(--muted);font-family:"Nunito",sans-serif;font-weight:900}
+  .team-card .turn-tag{position:absolute;top:14px;right:14px;background:var(--tc);color:#10173d;
+    font-weight:900;font-size:.78rem;padding:5px 12px;border-radius:999px;opacity:0;transform:translateY(-6px);
+    transition:all .25s}
+  .team-card.active{border-color:var(--tc);box-shadow:0 0 0 3px var(--tc),0 16px 36px rgba(0,0,0,.45);transform:translateY(-3px)}
+  .team-card.active .turn-tag{opacity:1;transform:none}
+  .team-card.pop .tscore{animation:pop .5s ease}
+  @keyframes pop{35%{transform:scale(1.18);color:var(--gold)}}
+
+  .game-grid{display:grid;grid-template-columns:minmax(300px,44%) 1fr;gap:clamp(16px,2.6vw,36px);align-items:start}
+  .wheel-col{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .wheel-main{width:min(520px,100%,62dvh);aspect-ratio:1}
+  .spin-btn{min-height:68px;padding:14px 44px;font-size:1.45rem;font-family:"Baloo 2",sans-serif;width:min(420px,100%)}
+  .spin-btn:disabled{opacity:.4}
+  .value-chip{min-height:46px;display:inline-flex;align-items:center;gap:8px;border-radius:999px;
+    background:rgba(255,198,26,.15);box-shadow:inset 0 0 0 2px rgba(255,198,26,.55);color:#ffe27a;
+    font-weight:900;padding:9px 20px;font-size:1.05rem;text-align:center}
+  .value-chip:empty{visibility:hidden}
+
+  .board{background:var(--panel);border:2px solid rgba(255,255,255,.16);border-radius:26px;
+    padding:clamp(16px,2.4vw,28px);box-shadow:var(--shadow)}
+  .status{display:flex;align-items:center;gap:12px;min-height:58px;border-radius:18px;padding:11px 18px;
+    background:linear-gradient(90deg,rgba(46,168,255,.22),rgba(155,92,255,.22));
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.2);font-weight:900;font-size:clamp(1.02rem,1.9vw,1.3rem);line-height:1.3}
+  .status .dot{flex:none;width:16px;height:16px;border-radius:50%;background:var(--gold);
+    box-shadow:0 0 0 5px rgba(255,198,26,.25);animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.3)}}
+  .status.good{background:linear-gradient(90deg,rgba(46,224,111,.28),rgba(46,224,111,.12))}
+  .status.bad{background:linear-gradient(90deg,rgba(255,71,87,.3),rgba(255,71,87,.12))}
+  .status b{color:var(--gold)}
+  .cat-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 6px}
+  .cat-chip{background:var(--pink);color:#fff;font-weight:900;border-radius:999px;padding:7px 16px;font-size:.95rem;
+    box-shadow:0 4px 0 #a81a4e}
+  .hint{font-weight:800;color:var(--muted);font-size:clamp(.98rem,1.7vw,1.15rem)}
+  .hint b{color:#fff}
+  .word{display:flex;flex-wrap:wrap;gap:14px 22px;justify-content:center;padding:20px 4px 8px;min-height:96px;align-items:center}
+  .word-group{display:flex;gap:7px}
+  .tile{width:clamp(38px,5.4vw,64px);height:clamp(50px,7vw,82px);border-radius:13px;display:grid;place-items:center;
+    font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(1.5rem,3.4vw,2.5rem);
+    background:linear-gradient(180deg,#26357c,#18245c);box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.3),0 6px 0 rgba(0,0,0,.35);
+    color:transparent;position:relative}
+  .tile::after{content:"";position:absolute;left:22%;right:22%;bottom:13%;height:5px;border-radius:99px;background:rgba(255,255,255,.35)}
+  .tile.shown{background:linear-gradient(180deg,#ffffff,#ffe9a8);color:#16215e;
+    box-shadow:inset 0 0 0 2.5px var(--gold),0 6px 0 #b96f00}
+  .tile.shown::after{display:none}
+  /* só a letra que acabou de aparecer vira; as já reveladas ficam paradas e visíveis */
+  .tile.just-revealed{animation:flip .55s ease both}
+  .word.long .tile{width:clamp(30px,4.2vw,50px);height:clamp(42px,5.6vw,66px);font-size:clamp(1.2rem,2.7vw,2rem)}
+  @keyframes flip{0%{transform:rotateX(88deg) scale(.8)}60%{transform:rotateX(-12deg) scale(1.06)}100%{transform:none}}
+  .progress{text-align:center;color:var(--muted);font-weight:800;margin:4px 0 16px;font-size:.95rem}
+
+  .keyboard{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}
+  .key{min-height:54px;border-radius:14px;background:linear-gradient(180deg,#33479f,#22337c);
+    box-shadow:0 5px 0 #101a4a,inset 0 0 0 2px rgba(255,255,255,.22);
+    font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.28rem;transition:all .14s}
+  .key:hover:not(:disabled){background:linear-gradient(180deg,#4259bd,#2b3f92);transform:translateY(-2px)}
+  .key:disabled{opacity:.38;box-shadow:0 2px 0 #101a4a}
+  .key.hit{background:linear-gradient(180deg,#4be584,#17a74b);box-shadow:0 5px 0 #0b6e31;opacity:1;color:#fff}
+  .key.miss{background:linear-gradient(180deg,#5a2340,#3d1830);box-shadow:0 2px 0 #20091a;opacity:.75;color:#ff9db0;
+    text-decoration:line-through;text-decoration-thickness:3px}
+  /* letra já tentada continua marcada mesmo com o teclado travado (girando / vez da outra equipe) */
+  .key.hit:disabled{opacity:1}
+  .key.miss:disabled{opacity:.75}
+  .keyboard.armed .key:not(:disabled){animation:armGlow 1.2s ease-in-out infinite alternate}
+  @keyframes armGlow{from{box-shadow:0 5px 0 #101a4a,inset 0 0 0 2px rgba(255,255,255,.22)}
+    to{box-shadow:0 5px 0 #101a4a,inset 0 0 0 2.5px var(--gold),0 0 16px rgba(255,198,26,.45)}}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .controls .btn{flex:1 1 auto;min-height:54px}
+  .controls .btn svg{width:21px;height:21px}
+
+  /* ---------- modais ---------- */
+  .overlay{position:fixed;inset:0;z-index:50;background:rgba(4,8,28,.78);backdrop-filter:blur(4px);
+    display:grid;place-items:center;padding:18px}
+  .modal{background:linear-gradient(180deg,#1b2968,#121c4d);border:2.5px solid rgba(255,255,255,.22);
+    border-radius:28px;box-shadow:var(--shadow);padding:clamp(22px,3.4vw,38px);width:min(560px,100%);
+    text-align:center;animation:modalIn .35s cubic-bezier(.2,1.4,.4,1) both;max-height:92dvh;overflow:auto}
+  @keyframes modalIn{from{opacity:0;transform:translateY(26px) scale(.94)}}
+  .modal h2{margin:6px 0 8px;font-size:clamp(1.7rem,4.5vw,2.4rem);line-height:1.1}
+  .modal p{color:var(--muted);font-weight:800;font-size:1.05rem;line-height:1.5;margin:8px 0}
+  .modal .big-word{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(1.9rem,6vw,3rem);
+    color:var(--gold);letter-spacing:.06em;margin:10px 0 2px;line-height:1.15}
+  .modal .btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
+  .modal .btn-row .btn{min-height:58px;font-size:1.12rem;padding:13px 30px}
+  .modal .trophy{width:96px;height:96px;margin:0 auto;color:var(--gold);
+    filter:drop-shadow(0 10px 22px rgba(255,198,26,.45));animation:trophyBob 1.6s ease-in-out infinite}
+  @keyframes trophyBob{50%{transform:translateY(-8px) rotate(-3deg)}}
+  .guess-input{width:100%;margin-top:14px;background:rgba(255,255,255,.09);border:0;border-radius:18px;
+    box-shadow:inset 0 0 0 2.5px rgba(255,255,255,.3);color:#fff;text-align:center;
+    font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.6rem;letter-spacing:.08em;
+    text-transform:uppercase;padding:16px 14px;outline:none}
+  .guess-input:focus{box-shadow:inset 0 0 0 3px var(--gold)}
+  .guess-input::placeholder{color:#7d8fd0;font-size:1.05rem;letter-spacing:.02em}
+  .ranking{display:grid;gap:10px;margin:20px 0 4px;text-align:left}
+  .rank-row{display:flex;align-items:center;gap:13px;background:rgba(255,255,255,.08);border-radius:16px;
+    padding:12px 18px;font-weight:900;font-size:1.1rem}
+  .rank-row .pos{font-family:"Baloo 2",sans-serif;font-size:1.4rem;width:34px;text-align:center;color:var(--gold)}
+  .rank-row .pts{margin-left:auto;font-family:"Baloo 2",sans-serif;font-size:1.45rem}
+  .rank-row.first{background:rgba(255,198,26,.18);box-shadow:inset 0 0 0 2px rgba(255,198,26,.6)}
+  .confetti{position:fixed;inset:0;z-index:60;pointer-events:none;overflow:hidden}
+  .confetti i{position:absolute;top:-4%;border-radius:3px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(112dvh) rotate(720deg)}}
+
+  /* ---------- abas e minhas palavras ---------- */
+  .main-tabs{display:flex;gap:6px;width:fit-content;max-width:100%;margin:2px auto 18px;padding:6px;
+    background:var(--panel);border:2px solid rgba(255,255,255,.16);border-radius:999px;box-shadow:var(--shadow)}
+  .main-tabs button{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:11px 26px;border-radius:999px;
+    background:transparent;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.12rem;transition:all .15s}
+  .main-tabs button svg{width:21px;height:21px}
+  .main-tabs button[aria-pressed="true"]{background:linear-gradient(180deg,#ffd94d,#ffab00);color:#4a2c00;box-shadow:0 5px 0 #b96f00}
+  .tab-count{background:var(--pink);color:#fff;border-radius:999px;min-width:28px;padding:2px 8px;
+    font-family:"Nunito",sans-serif;font-size:.85rem;font-weight:900;text-align:center}
+  .words-open-btn{width:100%;margin-top:14px}
+  .source-summary{text-align:center;color:var(--muted);font-weight:800;font-size:.94rem;line-height:1.45;margin:11px 0 0}
+  .source-summary b{color:#ffe27a}
+  .words-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .words-head h2{margin:0;font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.05}
+  .words-head h2 .mine{color:var(--gold)}
+  .words-head p{margin:5px 0 0;color:var(--muted);font-weight:800;font-size:1.02rem}
+  .words-head .spacer{flex:1}
+  .words-grid{display:grid;grid-template-columns:.92fr 1.08fr;gap:clamp(16px,2.6vw,30px);align-items:start}
+  .words-card h3{margin:0 0 4px;font-size:1.45rem}
+  .words-card .sub{text-align:left;margin:0 0 8px}
+  .text-input{width:100%;background:rgba(255,255,255,.08);border:0;border-radius:16px;color:#fff;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);padding:14px 16px;font-weight:800;font-size:1.05rem;outline:none}
+  .text-input:focus{box-shadow:inset 0 0 0 2.5px var(--gold)}
+  .text-input::placeholder{color:#8fa0dd;font-weight:700}
+  .word-input{text-transform:uppercase;font-family:"Baloo 2",sans-serif;font-size:1.3rem;letter-spacing:.05em}
+  textarea.text-input{resize:vertical;min-height:96px;line-height:1.5}
+  .form-msg{display:none;border-radius:14px;padding:11px 15px;font-weight:900;line-height:1.4;margin-top:14px}
+  .form-msg.show{display:block}
+  .form-msg.ok{background:rgba(46,224,111,.18);box-shadow:inset 0 0 0 2px rgba(46,224,111,.55);color:#b8ffd2}
+  .form-msg.error{background:rgba(255,71,87,.18);box-shadow:inset 0 0 0 2px rgba(255,71,87,.6);color:#ffc2ca}
+  .form-actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .form-actions .btn{flex:1 1 auto;min-height:56px;font-size:1.08rem}
+  .bulk{margin-top:20px;background:rgba(255,255,255,.06);border-radius:16px;padding:14px 16px;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+  .bulk summary{cursor:pointer;font-weight:900;font-size:1rem}
+  .bulk p{color:var(--muted);font-weight:700;line-height:1.5;margin:10px 0}
+  .bulk code{background:rgba(255,255,255,.12);border-radius:6px;padding:1px 7px;color:#ffe27a;font-weight:900}
+  .bulk .btn{width:100%;margin-top:12px}
+  .custom-list{display:grid;gap:10px;margin-top:16px;max-height:560px;overflow:auto;padding-right:4px}
+  .custom-item{display:flex;align-items:center;gap:13px;background:rgba(255,255,255,.07);border-radius:17px;
+    padding:12px 12px 12px 17px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+  .custom-item.editing{box-shadow:inset 0 0 0 2.5px var(--gold);background:rgba(255,198,26,.12)}
+  .custom-info{flex:1;min-width:0}
+  .custom-word{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.28rem;letter-spacing:.04em;line-height:1.15;
+    overflow-wrap:anywhere}
+  .custom-meta{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:5px;color:var(--muted);
+    font-weight:700;font-size:.94rem;line-height:1.35}
+  .custom-cat{background:var(--purple);color:#fff;font-weight:900;border-radius:999px;padding:3px 11px;font-size:.82rem}
+  .custom-actions{display:flex;gap:8px;flex:none}
+  .mini-btn{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:14px;
+    background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);transition:all .15s}
+  .mini-btn:hover{background:rgba(255,255,255,.2);transform:translateY(-1px)}
+  .mini-btn svg{width:21px;height:21px}
+  .mini-btn.danger{color:#ff9db0}
+  .empty-words{text-align:center;padding:30px 18px;color:var(--muted);font-weight:800;line-height:1.55;
+    border:2.5px dashed rgba(255,255,255,.28);border-radius:18px;margin-top:16px}
+  .empty-words b{color:#fff;font-size:1.08rem}
+  .words-top-btn{width:auto;border-radius:999px;padding:0 18px;gap:8px;font-weight:900}
+  .words-top-btn svg{width:20px;height:20px}
+
+  /* ---------- temas ---------- */
+  .theme-picker,.theme-list{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .theme-option{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;
+    min-height:56px;padding:10px 14px;border-radius:16px;background:rgba(255,255,255,.08);
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.22);transition:all .15s}
+  .theme-option:hover{background:rgba(255,255,255,.15)}
+  .theme-option .t-opt-name{font-weight:900;font-size:1.02rem;line-height:1.2}
+  .theme-option .t-opt-count{font-weight:800;font-size:.84rem;color:var(--muted);line-height:1.25}
+  .theme-option[aria-pressed="true"]{background:linear-gradient(180deg,#ffd94d,#ffab00);color:#4a2c00;
+    box-shadow:0 5px 0 #b96f00}
+  .theme-option[aria-pressed="true"] .t-opt-count{color:#7a5200}
+  .theme-option.mix-option{grid-column:1/-1;align-items:center;text-align:center}
+  .source-summary.warn{color:#ffd166}
+  .source-summary.warn b{color:#ffe27a}
+  .theme-row{display:flex;gap:9px;margin-top:12px}
+  .theme-row .text-input{flex:1;min-width:0}
+  .theme-row .btn{flex:none;min-height:52px}
+  .theme-manage{margin-top:16px;background:rgba(255,255,255,.06);border-radius:16px;padding:4px 14px 14px;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14)}
+  .theme-manage .field-label{margin-top:12px}
+  .theme-manage .note{color:var(--muted);font-weight:700;line-height:1.45;margin:10px 0 0;font-size:.94rem}
+  .btn-danger-ghost{width:100%;margin-top:12px;background:rgba(255,71,87,.14);color:#ffb3bc;
+    box-shadow:inset 0 0 0 2px rgba(255,71,87,.55)}
+  .btn-danger-ghost:hover:not(:disabled){background:rgba(255,71,87,.24)}
+  select.text-input{appearance:none;-webkit-appearance:none;cursor:pointer}
+  select.text-input option{color:#16215e}
+  .play-theme-btn{width:100%;margin-top:6px;min-height:56px;font-size:1.08rem}
+  .words-divider{height:2px;background:rgba(255,255,255,.14);border-radius:99px;margin:22px 0 18px}
+
+  /* ---------- responsivo ---------- */
+  @media (max-width:980px){
+    .setup{grid-template-columns:1fr;min-height:0;padding-top:8px}
+    .words-grid{grid-template-columns:1fr}
+    .hero{text-align:center}
+    .hero p.lead{margin-inline:auto}
+    .steps{margin-inline:auto;text-align:left}
+    .game-grid{grid-template-columns:1fr}
+    .wheel-main{width:min(430px,92vw)}
+    .wheel-col{gap:13px}
+  }
+  @media (max-width:560px){
+    .wrap{padding:12px 12px 22px}
+    .scoreboard{gap:8px}
+    .team-card{padding:11px 12px 10px;border-radius:16px}
+    .team-card .turn-tag{position:static;display:inline-block;margin-top:5px}
+    .keyboard{grid-template-columns:repeat(7,1fr);gap:7px}
+    .key{min-height:48px;font-size:1.15rem;border-radius:12px}
+    .brand small{display:none}
+    .round-pill{padding:8px 13px;font-size:.9rem}
+    .icon-btn{width:44px;height:44px}
+    .controls .btn{flex:1 1 46%}
+    .main-tabs{width:100%}
+    .main-tabs button{flex:1;justify-content:center;padding:11px 8px;font-size:1.02rem}
+    .words-top-btn{padding:0;width:44px}
+    .words-top-btn span{display:none}
+    .custom-list{max-height:440px}
+    .word{gap:10px 14px;padding-top:14px;min-height:76px}
+    .tile{width:clamp(32px,9.5vw,46px);height:clamp(44px,13vw,60px);font-size:1.45rem}
+    .word.long .tile{width:clamp(26px,7.6vw,38px);height:clamp(38px,10.6vw,52px);font-size:1.15rem}
+  }
+  /* TV: 960x540, sem rolagem, dentro da margem de segurança, foco bem visível */
+  html[data-hatch-target="tv"] body{overflow:hidden}
+  html[data-hatch-target="tv"] .wrap{max-width:none;padding:30px 54px;height:100dvh}
+  html[data-hatch-target="tv"] .setup{grid-template-columns:1fr .95fr;min-height:0;height:calc(100% - 64px);gap:32px;padding-top:0}
+  html[data-hatch-target="tv"] .main-tabs{margin-bottom:10px}
+  html[data-hatch-target="tv"] .main-tabs button{min-height:40px;padding:7px 22px;font-size:1rem}
+  html[data-hatch-target="tv"] .words-head{margin-bottom:10px}
+  html[data-hatch-target="tv"] .words-head h2{font-size:1.7rem}
+  html[data-hatch-target="tv"] .custom-list{max-height:250px}
+  html[data-hatch-target="tv"] .text-input{padding:9px 13px}
+  html[data-hatch-target="tv"] .hero{text-align:left}
+  html[data-hatch-target="tv"] .hero h1{font-size:2.9rem;margin:12px 0 4px}
+  html[data-hatch-target="tv"] .hero p.lead{font-size:1rem;margin:6px 0 14px;max-width:36ch}
+  html[data-hatch-target="tv"] .steps{gap:8px;margin-inline:0}
+  html[data-hatch-target="tv"] .step{padding:8px 14px}
+  html[data-hatch-target="tv"] .step b.num{width:34px;height:34px;font-size:1.1rem}
+  html[data-hatch-target="tv"] .config{padding:14px 22px}
+  html[data-hatch-target="tv"] .config-wheel,html[data-hatch-target="tv"] .config .sub,
+  html[data-hatch-target="tv"] .config .fine{display:none}
+  html[data-hatch-target="tv"] .config h2{font-size:1.35rem;margin:0}
+  html[data-hatch-target="tv"] .field-label{margin:10px 0 6px;font-size:.92rem}
+  html[data-hatch-target="tv"] .seg button{min-height:40px;font-size:.98rem}
+  html[data-hatch-target="tv"] .team-inputs{gap:8px}
+  html[data-hatch-target="tv"] .team-field{padding:4px 8px 4px 12px}
+  html[data-hatch-target="tv"] .team-field input{padding:5px 4px;font-size:1rem}
+  html[data-hatch-target="tv"] .start-btn{min-height:50px;margin-top:14px;font-size:1.18rem}
+  html[data-hatch-target="tv"] .topbar{margin-bottom:7px}
+  html[data-hatch-target="tv"] .brand{font-size:1.2rem}
+  html[data-hatch-target="tv"] .brand .mark{width:36px;height:36px}
+  html[data-hatch-target="tv"] .round-pill{padding:7px 14px;font-size:.92rem}
+  html[data-hatch-target="tv"] .icon-btn{width:40px;height:40px}
+  html[data-hatch-target="tv"] .scoreboard{margin-bottom:9px;gap:10px}
+  html[data-hatch-target="tv"] .team-card{display:flex;align-items:center;gap:14px;padding:9px 16px 8px}
+  html[data-hatch-target="tv"] .team-card .tname{font-size:1.02rem}
+  html[data-hatch-target="tv"] .team-card .tscore{font-size:1.75rem;margin-left:auto}
+  html[data-hatch-target="tv"] .team-card .turn-tag{position:static;flex:none}
+  html[data-hatch-target="tv"] .game-grid{grid-template-columns:296px 1fr;gap:24px}
+  html[data-hatch-target="tv"] .wheel-col{gap:10px}
+  html[data-hatch-target="tv"] .wheel-main{width:238px}
+  html[data-hatch-target="tv"] .value-chip{min-height:38px;padding:6px 16px;font-size:.96rem}
+  html[data-hatch-target="tv"] .spin-btn{min-height:50px;font-size:1.22rem;padding:10px 30px}
+  html[data-hatch-target="tv"] .board{padding:12px 16px}
+  html[data-hatch-target="tv"] .status{min-height:42px;font-size:1rem;padding:7px 14px}
+  html[data-hatch-target="tv"] .cat-row{margin:9px 0 0;gap:8px}
+  html[data-hatch-target="tv"] .cat-chip{padding:5px 13px;font-size:.88rem}
+  html[data-hatch-target="tv"] .hint{font-size:.94rem}
+  html[data-hatch-target="tv"] .word{padding:9px 2px 2px;min-height:58px;gap:8px 16px}
+  html[data-hatch-target="tv"] .tile{width:40px;height:52px;font-size:1.65rem;border-radius:10px}
+  html[data-hatch-target="tv"] .word.long .tile{width:33px;height:46px;font-size:1.35rem}
+  html[data-hatch-target="tv"] .progress{margin:2px 0 8px;font-size:.86rem}
+  html[data-hatch-target="tv"] .keyboard{gap:6px}
+  html[data-hatch-target="tv"] .key{min-height:38px;font-size:1.08rem;border-radius:11px}
+  html[data-hatch-target="tv"] .controls{margin-top:10px;gap:8px}
+  html[data-hatch-target="tv"] .controls .btn{min-height:42px;font-size:.94rem;padding:8px 14px}
+  html[data-hatch-target="tv"] .main-tabs{margin-bottom:6px;padding:4px}
+  html[data-hatch-target="tv"] .main-tabs button{min-height:34px;padding:5px 20px;font-size:.96rem}
+  html[data-hatch-target="tv"] .setup{height:calc(100% - 52px)}
+  html[data-hatch-target="tv"] .hero-badge{padding:5px 13px;font-size:.85rem}
+  html[data-hatch-target="tv"] .hero h1{font-size:2.35rem;margin:9px 0 3px}
+  html[data-hatch-target="tv"] .hero p.lead{font-size:.94rem;line-height:1.35;margin:5px 0 11px}
+  html[data-hatch-target="tv"] .steps{gap:7px}
+  html[data-hatch-target="tv"] .step{padding:7px 13px}
+  html[data-hatch-target="tv"] .step b.num{width:30px;height:30px;font-size:1rem}
+  html[data-hatch-target="tv"] .step span{font-size:.94rem}
+  html[data-hatch-target="tv"] .config{padding:11px 20px}
+  html[data-hatch-target="tv"] .config h2{font-size:1.22rem}
+  html[data-hatch-target="tv"] .field-label{margin:8px 0 5px;font-size:.88rem}
+  html[data-hatch-target="tv"] .seg{gap:8px}
+  html[data-hatch-target="tv"] .seg button{min-height:35px;font-size:.94rem;border-radius:13px}
+  html[data-hatch-target="tv"] .team-inputs{gap:7px}
+  html[data-hatch-target="tv"] .team-field input{padding:4px;font-size:.96rem}
+  html[data-hatch-target="tv"] .team-dot{width:22px;height:22px}
+  html[data-hatch-target="tv"] .start-btn{min-height:45px;margin-top:11px;font-size:1.12rem}
+  html[data-hatch-target="tv"] .source-summary,
+  html[data-hatch-target="tv"] .words-open-btn{display:none}
+  html[data-hatch-target="tv"] .words-head p{font-size:.9rem;margin-top:3px}
+  html[data-hatch-target="tv"] .words-card{padding:12px 18px}
+  html[data-hatch-target="tv"] .words-card h3{font-size:1.2rem}
+  html[data-hatch-target="tv"] .words-card .sub{font-size:.9rem;margin-bottom:2px}
+  html[data-hatch-target="tv"] .bulk{display:none}
+  html[data-hatch-target="tv"] .form-actions{margin-top:11px}
+  html[data-hatch-target="tv"] .form-actions .btn{min-height:44px}
+  html[data-hatch-target="tv"] .custom-list{max-height:215px;margin-top:10px;gap:8px}
+  html[data-hatch-target="tv"] .custom-item{padding:8px 10px 8px 14px}
+  html[data-hatch-target="tv"] .custom-word{font-size:1.1rem}
+  html[data-hatch-target="tv"] .mini-btn{width:40px;height:40px}
+  html[data-hatch-target="tv"] .modal{padding:20px 28px}
+  html[data-hatch-target="tv"] :focus-visible{outline:5px solid var(--gold);outline-offset:3px}
+  /* TV: caber o seletor de temas na tela inicial sem rolar */
+  html[data-hatch-target="tv"] .config h2{display:none}
+  html[data-hatch-target="tv"] .team-inputs{grid-auto-flow:column;grid-auto-columns:1fr}
+  html[data-hatch-target="tv"] .team-field{gap:7px;padding:3px 6px 3px 9px;border-radius:12px}
+  html[data-hatch-target="tv"] .team-field .team-dot{width:16px;height:16px}
+  html[data-hatch-target="tv"] .team-field input{font-size:.86rem;padding:4px 2px}
+  html[data-hatch-target="tv"] .theme-picker{grid-template-columns:repeat(3,1fr);gap:7px}
+  html[data-hatch-target="tv"] .theme-option{min-height:40px;padding:6px 9px;border-radius:12px}
+  html[data-hatch-target="tv"] .theme-option .t-opt-name{font-size:.84rem}
+  html[data-hatch-target="tv"] .theme-option .t-opt-count{font-size:.72rem}
+  html[data-hatch-target="tv"] .theme-option.mix-option{grid-column:auto}
+  html[data-hatch-target="tv"] #themeSummary{display:none}
+  html[data-hatch-target="tv"] .words-grid{grid-template-columns:1fr 1fr;gap:18px}
+  html[data-hatch-target="tv"] .theme-list{gap:7px}
+  html[data-hatch-target="tv"] .theme-manage,html[data-hatch-target="tv"] .words-divider{display:none}
+  html[data-hatch-target="tv"] .theme-row{margin-top:8px}
+  html[data-hatch-target="tv"] .theme-row .btn{min-height:40px;padding:8px 16px}
+  html[data-hatch-target="tv"] .custom-list{max-height:150px}
+  html[data-hatch-target="tv"] .play-theme-btn{min-height:44px;margin-top:2px}
+  html[data-hatch-target="tv"] .wrap{padding:28px 50px}
+  html[data-hatch-target="tv"] .hero p.lead{display:none}
+  html[data-hatch-target="tv"] .hero h1{font-size:2.15rem}
+  html[data-hatch-target="tv"] .steps{margin-top:14px}
+  html[data-hatch-target="tv"] .config{padding:10px 18px}
+  html[data-hatch-target="tv"] .field-label{margin:7px 0 4px;font-size:.84rem}
+  html[data-hatch-target="tv"] .seg button{min-height:32px;font-size:.9rem}
+  html[data-hatch-target="tv"] .theme-option{min-height:36px;padding:5px 8px}
+  html[data-hatch-target="tv"] .theme-option .t-opt-name{font-size:.8rem}
+  html[data-hatch-target="tv"] .theme-option .t-opt-count{font-size:.7rem}
+  html[data-hatch-target="tv"] .start-btn{min-height:42px;margin-top:9px;font-size:1.08rem}
+  @media (prefers-reduced-motion:reduce){
+    .beams i,.stars i,.bulb,.wheel-mini .wheel-rotor,.modal .trophy,.status .dot{animation:none!important}
+    .btn,.key,.team-card{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="stage" aria-hidden="true"></div>
+<div class="beams" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="stars" id="stars" aria-hidden="true"></div>
+
+<main class="wrap">
+
+  <!-- ============ TELA INICIAL ============ -->
+  <section id="setupScreen" aria-label="Preparar a partida">
+    <nav class="main-tabs" aria-label="Abas do jogo">
+      <button type="button" id="tabPlay" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        Jogar
+      </button>
+      <button type="button" id="tabWords" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        Temas e palavras
+        <span class="tab-count" id="tabWordsCount">0</span>
+      </button>
+    </nav>
+    <div class="setup">
+    <div class="hero">
+      <span class="hero-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        Game show de palavras
+      </span>
+      <h1><span class="gira">Gira</span> &amp; <span class="descobre">Descobre</span></h1>
+      <p class="lead">Gire a roda, escolha uma letra e descubra a palavra escondida. Jogue um tema de cada vez: bíblico, conhecimentos gerais, ciência, futebol ou um tema seu — na TV, no projetor ou no celular.</p>
+      <div class="steps">
+        <div class="step"><b class="num">1</b><span>Gire a roda<small>Descubra quantos pontos vale cada letra</small></span></div>
+        <div class="step"><b class="num">2</b><span>Escolha uma letra<small>Acertou, pontua e continua. Errou, passa a vez</small></span></div>
+        <div class="step"><b class="num">3</b><span>Responda a palavra<small>Quem descobrir ganha 300 pontos de bônus</small></span></div>
+      </div>
+    </div>
+
+    <div class="config">
+      <div class="config-wheel"><div class="wheel-shell wheel-mini" id="miniWheel" aria-hidden="true"></div></div>
+      <h2>Preparar a partida</h2>
+      <p class="sub">Escolha as equipes e comece a diversão</p>
+
+      <span class="field-label" id="lblTeams">Quantas equipes vão jogar?</span>
+      <div class="seg" role="group" aria-labelledby="lblTeams">
+        <button type="button" id="teams2" aria-pressed="true">2 equipes</button>
+        <button type="button" id="teams3" aria-pressed="false">3 equipes</button>
+      </div>
+
+      <span class="field-label">Nome das equipes</span>
+      <div class="team-inputs" id="teamInputs"></div>
+
+      <span class="field-label" id="lblRounds">Quantas rodadas?</span>
+      <div class="seg" role="group" aria-labelledby="lblRounds">
+        <button type="button" class="rounds-btn" data-rounds="3" aria-pressed="false">3 rodadas</button>
+        <button type="button" class="rounds-btn" data-rounds="5" aria-pressed="true">5 rodadas</button>
+        <button type="button" class="rounds-btn" data-rounds="8" aria-pressed="false">8 rodadas</button>
+      </div>
+
+      <span class="field-label" id="lblTheme">Qual tema vai jogar nesta partida?</span>
+      <div class="theme-picker" id="themePicker" role="group" aria-labelledby="lblTheme"></div>
+      <p class="source-summary" id="themeSummary" aria-live="polite"></p>
+
+      <button type="button" class="btn btn-gold start-btn" id="startBtn">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        Começar o jogo
+      </button>
+      <button type="button" class="btn btn-ghost words-open-btn" id="openWordsBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        Temas e palavras: cadastrar as minhas
+      </button>
+      <p class="fine">Quem somar mais pontos nas rodadas vence a partida!</p>
+    </div>
+    </div>
+  </section>
+
+  <!-- ============ TEMAS E PALAVRAS ============ -->
+  <section id="wordsScreen" class="hidden" aria-label="Temas e palavras">
+    <nav class="main-tabs" aria-label="Abas do jogo">
+      <button type="button" id="tabPlay2" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        Jogar
+      </button>
+      <button type="button" id="tabWords2" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        Temas e palavras
+        <span class="tab-count" id="tabWordsCount2">0</span>
+      </button>
+    </nav>
+    <div class="words-head">
+      <div>
+        <h2><span class="mine">Temas</span> e palavras</h2>
+        <p>Um tema para cada partida: bíblico, conhecimentos gerais, ciência, futebol ou um tema novo criado por você. As palavras que você cadastrar ficam salvas neste aparelho.</p>
+        <p id="wordsNote" class="hidden" style="color:#ffe27a">As alterações valem a partir da próxima partida.</p>
+      </div>
+      <div class="spacer"></div>
+      <span class="round-pill" id="customCountPill">0 palavras suas</span>
+      <button type="button" class="btn btn-gold" id="backFromWordsBtn">Voltar</button>
+    </div>
+
+    <div class="words-grid">
+      <div class="config words-card">
+        <h3>1. Escolha o tema que você vai montar</h3>
+        <p class="sub">Toque num tema para cadastrar as palavras dele. O tema <b>Bíblico</b> já vem com as palavras do jogo; os outros começam vazios, para você colocar as suas questões.</p>
+        <div class="theme-list" id="themeList" role="group" aria-label="Temas cadastrados"></div>
+        <div class="theme-row">
+          <input class="text-input" id="newThemeName" type="text" maxlength="30" autocomplete="off"
+            placeholder="Novo tema: ex. Geografia" aria-label="Nome do novo tema">
+          <button type="button" class="btn btn-ghost" id="addThemeBtn">Criar tema</button>
+        </div>
+
+        <div class="theme-manage">
+          <label class="field-label" for="renameThemeName">Renomear o tema escolhido</label>
+          <div class="theme-row" style="margin-top:0">
+            <input class="text-input" id="renameThemeName" type="text" maxlength="30" autocomplete="off"
+              aria-label="Novo nome do tema escolhido">
+            <button type="button" class="btn btn-ghost" id="renameThemeBtn">Salvar nome</button>
+          </div>
+          <p class="note" id="builtinThemeNote"></p>
+          <button type="button" class="btn btn-danger-ghost" id="deleteThemeBtn">Excluir este tema e as palavras dele</button>
+        </div>
+
+        <div class="words-divider" aria-hidden="true"></div>
+
+        <h3 id="wordFormTitle">2. Nova palavra</h3>
+        <p class="sub" id="wordFormSub">Pode ser uma palavra só ou uma expressão, como “ARCA DE NOÉ” ou “COPA DO MUNDO”.</p>
+        <form id="wordForm" novalidate>
+          <label class="field-label" for="wordThemeSelect">Tema desta palavra</label>
+          <select class="text-input" id="wordThemeSelect"></select>
+          <label class="field-label" for="customWord">Palavra ou expressão</label>
+          <input class="text-input word-input" id="customWord" type="text" maxlength="30"
+            autocomplete="off" autocapitalize="characters" placeholder="Ex.: MOISÉS ou GOL">
+          <label class="field-label" for="customCategory">Categoria</label>
+          <input class="text-input" id="customCategory" type="text" maxlength="30" list="catSuggestions"
+            autocomplete="off" placeholder="Ex.: Personagem, Esporte, Planeta…">
+          <datalist id="catSuggestions">
+            <option value="Personagem"></option>
+            <option value="Lugar"></option>
+            <option value="Animal"></option>
+            <option value="Objeto"></option>
+            <option value="História da Bíblia"></option>
+            <option value="Versículo"></option>
+            <option value="Geografia"></option>
+            <option value="Ciência"></option>
+            <option value="Esporte"></option>
+            <option value="Natureza"></option>
+            <option value="Lição de hoje"></option>
+          </datalist>
+          <label class="field-label" for="customHint">Dica para quem vai adivinhar</label>
+          <input class="text-input" id="customHint" type="text" maxlength="140"
+            autocomplete="off" placeholder="Ex.: Abriu o Mar Vermelho com o cajado">
+          <div class="form-msg" id="wordFormMsg" role="status" aria-live="polite"></div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost hidden" id="cancelEditBtn">Cancelar</button>
+            <button type="submit" class="btn btn-gold" id="addWordBtn">Adicionar palavra</button>
+          </div>
+        </form>
+
+        <details class="bulk">
+          <summary>Colar várias palavras de uma vez</summary>
+          <p>Uma por linha, neste formato:<br><code>PALAVRA | Categoria | Dica</code><br>
+          A categoria e a dica podem ficar de fora. Todas entram no tema escolhido acima.</p>
+          <textarea class="text-input" id="bulkWords" placeholder="GOL | Esporte | Quando a bola entra na rede&#10;PÊNALTI | Esporte | Cobrança cara a cara com o goleiro&#10;ESCANTEIO"></textarea>
+          <button type="button" class="btn btn-ghost" id="bulkAddBtn">Adicionar todas neste tema</button>
+        </details>
+      </div>
+
+      <div class="config words-card">
+        <h3 id="listTitle">Palavras do tema</h3>
+        <p class="sub" id="listSub"></p>
+        <button type="button" class="btn btn-gold play-theme-btn" id="playThemeBtn">Jogar com este tema</button>
+        <p class="source-summary" id="themeSummary2" aria-live="polite"></p>
+        <div class="custom-list" id="customList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TELA DO JOGO ============ -->
+  <section id="gameScreen" class="hidden" aria-label="Partida">
+    <div class="topbar">
+      <div class="brand">
+        <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg></span>
+        <span>Gira &amp; Descobre<small id="themeBrand">Tema bíblico</small></span>
+      </div>
+      <div class="spacer"></div>
+      <span class="round-pill" id="roundPill">Rodada <b>1</b> de 5</span>
+      <button type="button" class="icon-btn words-top-btn" id="wordsBtn" aria-label="Temas e palavras" title="Temas e palavras">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        <span>Temas e palavras</span>
+      </button>
+      <button type="button" class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="Ligar ou desligar o som" title="Som">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="fsBtn" aria-label="Tela cheia" title="Tela cheia (TV e projetor)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+
+    <div class="scoreboard n2" id="scoreboard" aria-label="Placar"></div>
+
+    <div class="game-grid">
+      <div class="wheel-col">
+        <div class="wheel-shell wheel-main" id="mainWheel" role="img" aria-label="Roda de pontos com valores de 50 a 300 e Passa a vez"></div>
+        <div class="value-chip" id="valueChip" aria-live="polite"></div>
+        <button type="button" class="btn btn-gold spin-btn" id="spinBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+          Girar a roda
+        </button>
+      </div>
+
+      <div class="board">
+        <div class="status" id="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="statusText"></span></div>
+        <div class="cat-row">
+          <span class="cat-chip" id="catChip">Categoria</span>
+          <span class="hint" id="hintText"></span>
+        </div>
+        <div class="word" id="wordBox" aria-label="Palavra escondida"></div>
+        <p class="progress" id="progressText"></p>
+        <div class="keyboard" id="keyboard" aria-label="Teclado de letras"></div>
+        <div class="controls">
+          <button type="button" class="btn btn-pink" id="guessBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+            Responder a palavra
+          </button>
+          <button type="button" class="btn btn-ghost" id="skipBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5l8 7-8 7z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg>
+            Nova rodada
+          </button>
+          <button type="button" class="btn btn-ghost" id="restartBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 3v6h6"/></svg>
+            Reiniciar partida
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ MODAIS ============ -->
+<div class="overlay hidden" id="guessOverlay" role="dialog" aria-modal="true" aria-labelledby="guessTitle">
+  <div class="modal">
+    <h2 id="guessTitle">Qual é a palavra?</h2>
+    <p id="guessSub">Digite a resposta da equipe. Se acertar, ganha <b style="color:var(--gold)">300 pontos</b> de bônus. Se errar, passa a vez!</p>
+    <input class="guess-input" id="guessInput" type="text" autocomplete="off" autocapitalize="characters"
+      placeholder="Digite a palavra aqui" aria-label="Resposta da equipe">
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" id="guessCancel">Voltar</button>
+      <button type="button" class="btn btn-gold" id="guessConfirm">Confirmar resposta</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="roundOverlay" role="dialog" aria-modal="true" aria-labelledby="roundTitle">
+  <div class="modal">
+    <h2 id="roundTitle">Rodada encerrada!</h2>
+    <p>A palavra era</p>
+    <div class="big-word" id="roundWord"></div>
+    <p id="roundMsg"></p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-gold" id="nextRoundBtn">Próxima rodada</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="winnerOverlay" role="dialog" aria-modal="true" aria-labelledby="winnerTitle">
+  <div class="modal">
+    <svg class="trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4"/></svg>
+    <h2 id="winnerTitle">Temos um vencedor!</h2>
+    <p id="winnerMsg"></p>
+    <div class="ranking" id="ranking"></div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" id="changeTeamsBtn">Mudar equipes</button>
+      <button type="button" class="btn btn-gold" id="playAgainBtn">Jogar de novo</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal">
+    <h2 id="confirmTitle">Tem certeza?</h2>
+    <p id="confirmMsg"></p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-ghost" id="confirmNo">Cancelar</button>
+      <button type="button" class="btn btn-pink" id="confirmYes">Sim, continuar</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti hidden" id="confetti" aria-hidden="true"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ================= banco de palavras ================= */
+  // [palavra, categoria, dica]
+  var WORDS = [
+    ["DAVI","Personagem","O pastorzinho que venceu o gigante Golias"],
+    ["NOÉ","Personagem","Construiu uma grande arca para salvar os animais"],
+    ["MOISÉS","Personagem","Abriu o Mar Vermelho com o seu cajado"],
+    ["ABRAÃO","Personagem","É chamado de pai da fé"],
+    ["JOSÉ","Personagem","Tinha uma túnica bem colorida e sonhava sonhos"],
+    ["MARIA","Personagem","A mãe de Jesus"],
+    ["PEDRO","Personagem","Era pescador e virou discípulo de Jesus"],
+    ["PAULO","Personagem","Escreveu muitas cartas para as igrejas"],
+    ["JONAS","Personagem","Ficou três dias dentro de um grande peixe"],
+    ["DANIEL","Personagem","Deus o protegeu na cova dos leões"],
+    ["ESTER","Personagem","Uma rainha corajosa que salvou o seu povo"],
+    ["RUTE","Personagem","Não abandonou a sua sogra Noemi"],
+    ["SANSÃO","Personagem","Tinha uma força enorme nos cabelos"],
+    ["SALOMÃO","Personagem","O rei mais sábio de Israel"],
+    ["ADÃO","Personagem","O primeiro homem criado por Deus"],
+    ["EVA","Personagem","A primeira mulher criada por Deus"],
+    ["JESUS","Personagem","Nasceu em Belém e é o Filho de Deus"],
+    ["JOÃO","Personagem","Batizava as pessoas no rio Jordão"],
+    ["LUCAS","Personagem","Era médico e escreveu um dos Evangelhos"],
+    ["MATEUS","Personagem","Era cobrador de impostos e virou discípulo"],
+    ["ISAAC","Personagem","O filho prometido a Abraão e Sara"],
+    ["JACÓ","Personagem","Sonhou com uma escada que chegava ao céu"],
+    ["ELIAS","Personagem","Um profeta que subiu ao céu num carro de fogo"],
+    ["SAMUEL","Personagem","Ainda criança, ouviu Deus chamando o seu nome"],
+    ["ANA","Personagem","Orou pedindo um filho e Deus a ouviu"],
+    ["MARTA","Personagem","Recebeu Jesus em casa e preparou a refeição"],
+    ["LÁZARO","Personagem","Jesus o chamou de volta à vida"],
+    ["ZAQUEU","Personagem","Subiu numa árvore para ver Jesus passar"],
+    ["GOLIAS","Personagem","O gigante vencido por um pastorzinho"],
+    ["FARAÓ","Personagem","O rei do Egito que não queria libertar o povo"],
+    ["BELÉM","Lugar","A cidade onde Jesus nasceu"],
+    ["NAZARÉ","Lugar","A cidade onde Jesus cresceu"],
+    ["JERUSALÉM","Lugar","A cidade do grande templo"],
+    ["EGITO","Lugar","O país das pirâmides, onde José virou governador"],
+    ["JORDÃO","Lugar","O rio onde Jesus foi batizado"],
+    ["GALILEIA","Lugar","A região do mar onde Jesus chamou os pescadores"],
+    ["ÉDEN","Lugar","O jardim bonito onde Adão e Eva moravam"],
+    ["JERICÓ","Lugar","As muralhas desta cidade caíram com gritos e trombetas"],
+    ["SINAI","Lugar","O monte onde Moisés recebeu os Dez Mandamentos"],
+    ["BABILÔNIA","Lugar","A cidade da torre bem alta e de Daniel"],
+    ["LEÃO","Animal","Daniel dormiu tranquilo na cova deste animal"],
+    ["CORDEIRO","Animal","Jesus é chamado de Cordeiro de Deus"],
+    ["POMBA","Animal","Trouxe um ramo de oliveira para a arca de Noé"],
+    ["PEIXE","Animal","Jesus multiplicou pães e este animal para a multidão"],
+    ["OVELHA","Animal","O bom pastor deixa 99 para procurar a que se perdeu"],
+    ["JUMENTO","Animal","Jesus entrou em Jerusalém montado neste animal"],
+    ["CAMELO","Animal","Os magos viajaram pelo deserto com este animal"],
+    ["SERPENTE","Animal","Enganou Eva no jardim do Éden"],
+    ["ÁGUIA","Animal","A Bíblia diz que quem espera no Senhor voa como ela"],
+    ["CAVALO","Animal","Animal forte que puxava as carruagens do faraó"],
+    ["ARCA","Objeto","O grande barco que Noé construiu"],
+    ["CAJADO","Objeto","O bastão de pastor que Moisés carregava"],
+    ["COROA","Objeto","Os reis usavam na cabeça; Ester também usou"],
+    ["ESTRELA","Objeto","Guiou os magos até onde Jesus estava"],
+    ["MANJEDOURA","Objeto","Onde o bebê Jesus foi deitado ao nascer"],
+    ["CRUZ","Objeto","Onde Jesus morreu para nos salvar"],
+    ["REDE","Objeto","Os pescadores usavam para pegar peixes"],
+    ["BARCO","Objeto","Jesus acalmou a tempestade estando nele"],
+    ["TEMPLO","Objeto","A casa de Deus em Jerusalém"],
+    ["HARPA","Objeto","O instrumento que Davi tocava para o rei Saul"],
+    ["FUNDA","Objeto","Davi usou com uma pedra para vencer o gigante"],
+    ["CESTO","Objeto","O bebê Moisés foi colocado num, no rio"],
+    ["LÂMPADA","Objeto","A Palavra de Deus é luz para o nosso caminho, como ela"],
+    ["SEMENTE","Objeto","Na parábola, cai em terra boa e cresce"],
+    ["TRIGO","Objeto","É moído para fazer o pão"],
+    ["MEL","Objeto","Na terra prometida corria leite e este doce"],
+    ["MILAGRE","História da Bíblia","Quando Jesus fazia algo impossível, como curar e multiplicar pães"],
+    ["ORAÇÃO","História da Bíblia","É conversar com Deus, como Daniel fazia todo dia"],
+    ["LOUVOR","História da Bíblia","Cantar e agradecer a Deus com alegria"],
+    ["FÉ","História da Bíblia","Confiar em Deus mesmo sem ver"],
+    ["AMOR","História da Bíblia","O maior mandamento de Jesus"],
+    ["PERDÃO","História da Bíblia","Jesus ensinou a perdoar quem nos magoa"],
+    ["BATISMO","História da Bíblia","Jesus passou por ele nas águas do Jordão"],
+    ["NATAL","História da Bíblia","A festa do nascimento de Jesus"],
+    ["PÁSCOA","História da Bíblia","Celebra a ressurreição de Jesus"],
+    ["CRIAÇÃO","História da Bíblia","Deus fez o céu, a terra e tudo em seis dias"],
+    ["DILÚVIO","História da Bíblia","A grande chuva dos dias de Noé"],
+    ["PARÁBOLA","História da Bíblia","Uma historinha que Jesus contava para ensinar"],
+    ["DISCÍPULO","História da Bíblia","Quem segue e aprende com Jesus"],
+    ["ANJO","História da Bíblia","Contou a Maria que ela teria um bebê"],
+    ["PROFETA","História da Bíblia","Levava as mensagens de Deus ao povo"],
+    ["PASTOR","História da Bíblia","Cuida das ovelhas, como Davi fazia"],
+    ["PESCADOR","História da Bíblia","Pedro e André trabalhavam assim antes de seguir Jesus"],
+    ["ARCA DE NOÉ","História da Bíblia","Levou os animais de dois em dois durante a grande chuva"],
+    ["MAR VERMELHO","História da Bíblia","Se abriu para o povo de Israel passar a pé enxuto"],
+    ["BOM PASTOR","História da Bíblia","Jesus disse: “Eu sou o ___ ___”"],
+    ["TORRE DE BABEL","História da Bíblia","Era tão alta que as línguas se misturaram"],
+    ["RIO JORDÃO","Lugar","Naamã mergulhou nele e ficou curado"],
+    ["TERRA PROMETIDA","Lugar","A terra que Deus prometeu a Abraão"],
+    ["ESTRELA DE BELÉM","História da Bíblia","Brilhou no céu na noite em que Jesus nasceu"],
+    ["DEZ MANDAMENTOS","História da Bíblia","As regras de Deus escritas em tábuas de pedra"],
+    ["FILHO PRÓDIGO","História da Bíblia","Voltou para casa e o pai o recebeu de braços abertos"],
+    ["BOM SAMARITANO","História da Bíblia","Ajudou o homem ferido na beira do caminho"]
+  ];
+
+  /* ================= roda ================= */
+  var SEGMENTS = [
+    {label:"50", value:50, color:"#2ea8ff"},
+    {label:"200", value:200, color:"#ff4f8b"},
+    {label:"PASSA\nA VEZ", value:"pass", color:"#5b4bc4"},
+    {label:"100", value:100, color:"#2ee06f"},
+    {label:"250", value:250, color:"#ff8a00"},
+    {label:"150", value:150, color:"#00c2c8"},
+    {label:"100", value:100, color:"#6c5ce7"},
+    {label:"300", value:300, color:"#ffc61a"},
+    {label:"50", value:50, color:"#9b5cff"},
+    {label:"200", value:200, color:"#ff4757"},
+    {label:"100", value:100, color:"#1db954"},
+    {label:"150", value:150, color:"#ff6b35"}
+  ];
+  var SEG = 360 / SEGMENTS.length;
+
+  function polar(cx, cy, r, deg){
+    var rad = (deg - 90) * Math.PI / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function buildWheel(shell, interactive){
+    shell.innerHTML = "";
+    var ring = document.createElement("div"); ring.className = "wheel-ring"; shell.appendChild(ring);
+    for (var b = 0; b < 24; b++){
+      var bulb = document.createElement("span");
+      bulb.className = "bulb" + (b % 2 ? " alt" : "");
+      var p = polar(50, 50, 47.2, b * 15);
+      bulb.style.left = p[0] + "%"; bulb.style.top = p[1] + "%";
+      shell.appendChild(bulb);
+    }
+    var rotor = document.createElement("div"); rotor.className = "wheel-rotor";
+    var R = 100, paths = "", texts = "";
+    SEGMENTS.forEach(function(s, i){
+      var a0 = i * SEG, a1 = a0 + SEG, mid = a0 + SEG / 2;
+      var p0 = polar(R, R, R - 1, a0), p1 = polar(R, R, R - 1, a1);
+      paths += '<path d="M' + R + ' ' + R + ' L' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) +
+        ' A' + (R-1) + ' ' + (R-1) + ' 0 0 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2) + ' Z" fill="' + s.color +
+        '" stroke="#ffffff" stroke-width="2.4"/>';
+      var lines = s.label.split("\n");
+      var dark = (s.value === 300);
+      var fill = dark ? "#5c3a00" : "#ffffff";
+      var size = lines.length > 1 ? 11.5 : 20;
+      var tp = polar(R, R, R * 0.7, mid);
+      var rot = mid; // texto apontando para fora
+      var tspans = lines.map(function(ln, li){
+        return '<tspan x="0" dy="' + (li === 0 ? (lines.length > 1 ? -1 : 7) : 13) + '">' + ln + '</tspan>';
+      }).join("");
+      texts += '<text transform="translate(' + tp[0].toFixed(2) + ' ' + tp[1].toFixed(2) + ') rotate(' + rot + ')" ' +
+        'text-anchor="middle" font-family="Baloo 2, Nunito, sans-serif" font-weight="800" font-size="' + size +
+        '" fill="' + fill + '" style="text-shadow:none">' + tspans + '</text>';
+    });
+    rotor.innerHTML = '<svg viewBox="0 0 200 200" aria-hidden="true">' + paths + texts +
+      '<circle cx="100" cy="100" r="99" fill="none" stroke="#ffffff" stroke-width="3"/></svg>';
+    shell.appendChild(rotor);
+    var hub = document.createElement("div"); hub.className = "wheel-hub"; hub.setAttribute("aria-hidden","true");
+    hub.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+    shell.appendChild(hub);
+    if (interactive){
+      var pointer = document.createElement("div"); pointer.className = "pointer"; pointer.setAttribute("aria-hidden","true");
+      pointer.innerHTML = '<svg viewBox="0 0 40 46"><path d="M20 44 L4 12 Q20 2 36 12 Z" fill="#ffc61a" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/><circle cx="20" cy="15" r="5" fill="#f2337a"/></svg>';
+      shell.appendChild(pointer);
+    }
+    return rotor;
+  }
+
+  /* estrelas de fundo */
+  (function(){
+    var box = $("stars"), html = "";
+    for (var i = 0; i < 46; i++){
+      html += '<i style="left:' + (Math.random()*100).toFixed(1) + '%;top:' + (Math.random()*70).toFixed(1) +
+        '%;animation-delay:' + (Math.random()*2.6).toFixed(2) + 's"></i>';
+    }
+    box.innerHTML = html;
+  })();
+
+  var miniRotor = buildWheel($("miniWheel"), false);
+  var rotor = buildWheel($("mainWheel"), true);
+
+  /* ================= som ================= */
+  var soundOn = true, audioCtx = null;
+  function beep(freq, dur, type, vol, when){
+    if (!soundOn) return;
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var t = audioCtx.currentTime + (when || 0);
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(vol || 0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    }catch(e){}
+  }
+  var sfx = {
+    tick: function(){ beep(880, 0.05, "square", 0.05); },
+    good: function(){ beep(659, .16, "sine", .2); beep(880, .2, "sine", .2, .1); beep(1318, .3, "sine", .18, .2); },
+    bad: function(){ beep(220, .28, "sawtooth", .1); beep(165, .36, "sawtooth", .1, .14); },
+    pass: function(){ beep(440, .18, "sine", .16); beep(330, .26, "sine", .16, .14); },
+    fanfare: function(){ [523,659,784,1046,784,1046].forEach(function(f,i){ beep(f, .34, "triangle", .22, i*.15); }); }
+  };
+  $("soundBtn").addEventListener("click", function(){
+    soundOn = !soundOn;
+    this.setAttribute("aria-pressed", String(soundOn));
+    this.querySelector(".sound-waves").style.opacity = soundOn ? "1" : "0.25";
+    if (soundOn) sfx.good();
+  });
+
+  /* ================= estado ================= */
+  var TEAM_DEFS = [
+    {name:"Equipe Azul", color:"#2ea8ff"},
+    {name:"Equipe Rosa", color:"#ff4f8b"},
+    {name:"Equipe Verde", color:"#2ee06f"}
+  ];
+  var state = {
+    teamCount: 2, totalRounds: 5, round: 1, turn: 0, starter: 0,
+    teams: [], phase: "setup", // spin | spinning | letter | busy | roundEnd | over
+    current: null, used: {}, revealed: {}, spinValue: null,
+    rotation: 0, deck: [], roundEarned: [], activeWords: WORDS
+  };
+
+  function normalize(str){
+    return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-ZÇ]/g, "");
+  }
+  function baseLetter(ch){ return normalize(ch); }
+  function esc(s){ return s.replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  /* ================= configuração ================= */
+  function renderTeamInputs(){
+    var box = $("teamInputs"); box.innerHTML = "";
+    for (var i = 0; i < state.teamCount; i++){
+      var row = document.createElement("label"); row.className = "team-field";
+      row.innerHTML = '<span class="team-dot" style="background:' + TEAM_DEFS[i].color + '"></span>' +
+        '<input type="text" maxlength="20" value="' + esc(TEAM_DEFS[i].name) + '" aria-label="Nome da equipe ' + (i+1) + '">';
+      box.appendChild(row);
+    }
+  }
+  function setTeamCount(n){
+    state.teamCount = n;
+    $("teams2").setAttribute("aria-pressed", String(n === 2));
+    $("teams3").setAttribute("aria-pressed", String(n === 3));
+    renderTeamInputs();
+  }
+  $("teams2").addEventListener("click", function(){ setTeamCount(2); });
+  $("teams3").addEventListener("click", function(){ setTeamCount(3); });
+  document.querySelectorAll(".rounds-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      state.totalRounds = parseInt(btn.dataset.rounds, 10);
+      document.querySelectorAll(".rounds-btn").forEach(function(b){
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+      renderSource();
+    });
+  });
+  renderTeamInputs();
+
+  /* ================= temas e palavras =================
+     Temas salvos neste aparelho (localStorage). O tema Bíblico inclui as
+     palavras embutidas do jogo (WORDS) mais as que o usuário adicionar.
+     Migração: as palavras da versão anterior ("Minhas palavras", chave v1)
+     são trazidas sem apagar a chave antiga, que fica como cópia de segurança. */
+  var THEMES_KEY = "gira-descobre-temas-v2";
+  var OLD_KEY = "gira-descobre-minhas-palavras-v1";
+  var MIX_ID = "misturar-todos";
+  var themes = [], selectedThemeId = "biblico", editingThemeId = "biblico";
+  var editingIndex = -1, wordsReturnTo = "setup";
+
+  function cleanWord(raw){
+    return String(raw || "").toUpperCase()
+      .replace(/[-_]/g, " ")
+      .replace(/[^A-ZÁÀÂÃÉÈÊÍÌÎÓÒÔÕÚÙÛÇ ]/g, "")
+      .replace(/\s+/g, " ").trim().slice(0, 30).trim();
+  }
+  function cleanThemeName(raw){
+    return String(raw || "").replace(/\s+/g, " ").trim().slice(0, 30).trim();
+  }
+  function sanitizeWord(w){
+    if (!w || cleanWord(w.word).length < 2 || normalize(cleanWord(w.word)).length < 2) return null;
+    return { word: cleanWord(w.word),
+      category: String(w.category || "Minhas palavras").slice(0, 30),
+      hint: String(w.hint || "Descubra a palavra escondida!").slice(0, 140) };
+  }
+  function sanitizeWords(list){
+    if (!Array.isArray(list)) return [];
+    var out = [], seen = {};
+    list.forEach(function(w){
+      var clean = sanitizeWord(w);
+      if (!clean) return;
+      var key = normalize(clean.word);
+      if (seen[key]) return;
+      seen[key] = true; out.push(clean);
+    });
+    return out;
+  }
+  function defaultThemes(){
+    return [
+      {id:"biblico", name:"Bíblico", words:[]},
+      {id:"conhecimentos-gerais", name:"Conhecimentos gerais", words:[]},
+      {id:"ciencia", name:"Ciência", words:[]},
+      {id:"futebol", name:"Futebol", words:[]}
+    ];
+  }
+  function themeById(id){
+    for (var i = 0; i < themes.length; i++) if (themes[i].id === id) return themes[i];
+    return null;
+  }
+  function editingTheme(){ return themeById(editingThemeId) || themes[0]; }
+  function selectedTheme(){ return selectedThemeId === MIX_ID ? null : themeById(selectedThemeId); }
+  function themeCount(theme){
+    return (theme.id === "biblico" ? WORDS.length : 0) + theme.words.length;
+  }
+  function totalCustomWords(){
+    return themes.reduce(function(sum, t){ return sum + t.words.length; }, 0);
+  }
+  function totalAllWords(){
+    return themes.reduce(function(sum, t){ return sum + themeCount(t); }, 0);
+  }
+  function loadThemes(){
+    themes = defaultThemes();
+    try{
+      var raw = window.localStorage.getItem(THEMES_KEY);
+      if (raw){
+        var data = JSON.parse(raw);
+        if (data && Array.isArray(data.themes) && data.themes.length){
+          var seenIds = {}, loaded = [];
+          data.themes.forEach(function(t){
+            if (!t || !t.id || seenIds[t.id] || !cleanThemeName(t.name)) return;
+            seenIds[t.id] = true;
+            loaded.push({ id: String(t.id), name: cleanThemeName(t.name),
+              words: sanitizeWords(t.words) });
+          });
+          if (loaded.length){
+            themes = loaded;
+            if (!themeById("biblico")) themes.unshift(defaultThemes()[0]);
+          }
+        }
+        if (data && (data.selectedThemeId === MIX_ID || themeById(data.selectedThemeId)))
+          selectedThemeId = data.selectedThemeId;
+        if (data && themeById(data.editingThemeId)) editingThemeId = data.editingThemeId;
+        return;
+      }
+      /* primeira vez com temas: migrar as palavras salvas na versão anterior */
+      var oldRaw = window.localStorage.getItem(OLD_KEY);
+      if (oldRaw){
+        var old = JSON.parse(oldRaw);
+        var migrated = sanitizeWords(old && old.words);
+        if (migrated.length && old.mode === "custom"){
+          /* ele jogava só com as dele: vira um tema próprio, já escolhido */
+          themes.push({id:"minhas-palavras", name:"Minhas palavras", words:migrated});
+          selectedThemeId = "minhas-palavras";
+          editingThemeId = "minhas-palavras";
+        } else if (migrated.length){
+          themeById("biblico").words = migrated;
+        }
+      }
+    }catch(e){}
+    saveThemes();
+  }
+  function saveThemes(){
+    try{
+      window.localStorage.setItem(THEMES_KEY, JSON.stringify({
+        themes: themes, selectedThemeId: selectedThemeId, editingThemeId: editingThemeId
+      }));
+    }catch(e){}
+  }
+  function themePool(theme){
+    var mine = theme.words.map(function(w){ return [w.word, w.category, w.hint]; });
+    return theme.id === "biblico" ? WORDS.concat(mine) : mine;
+  }
+  function poolFor(id){
+    var pool = id === MIX_ID
+      ? themes.reduce(function(all, t){ return all.concat(themePool(t)); }, [])
+      : themePool(themeById(id) || themeById("biblico"));
+    /* sem repetir a mesma palavra na partida (ex.: palavra sua igual à do jogo) */
+    var seen = {}, out = [];
+    pool.forEach(function(entry){
+      var key = normalize(entry[0]);
+      if (seen[key]) return;
+      seen[key] = true; out.push(entry);
+    });
+    return out;
+  }
+  function activeWordsList(){ return poolFor(selectedThemeId); }
+  function selectedLabel(){
+    return selectedThemeId === MIX_ID ? "Mistura de temas" : (selectedTheme() || {}).name || "Bíblico";
+  }
+  function countLabel(n){
+    return n + (n === 1 ? " palavra" : " palavras");
+  }
+  function themeSummaryHTML(){
+    var rounds = state.totalRounds;
+    if (selectedThemeId === MIX_ID){
+      var total = poolFor(MIX_ID).length;
+      return "Misturando <b>todos os temas</b>: " + countLabel(total) + " no sorteio.";
+    }
+    var theme = selectedTheme() || themeById("biblico");
+    var n = activeWordsList().length;
+    if (!n) return "O tema <b>" + esc(theme.name) + "</b> ainda não tem nenhuma palavra. " +
+      "Cadastre as suas em “Temas e palavras” para poder jogar com ele.";
+    if (n < rounds) return "Atenção: o tema <b>" + esc(theme.name) + "</b> tem só " +
+      countLabel(n) + " para " + rounds + " rodadas, então alguma palavra vai se repetir. " +
+      "Cadastre mais " + (rounds - n) + " para não repetir.";
+    return "Partida só do tema <b>" + esc(theme.name) + "</b>: " + countLabel(n) + " no sorteio.";
+  }
+  function isThemeShort(){
+    return selectedThemeId !== MIX_ID && activeWordsList().length < state.totalRounds;
+  }
+  function renderThemes(){
+    /* seletor de tema da partida (tela inicial) */
+    var picker = $("themePicker");
+    picker.innerHTML = themes.map(function(t){
+      var n = themeCount(t);
+      return '<button type="button" class="theme-option" data-theme-id="' + esc(t.id) +
+        '" aria-pressed="' + String(selectedThemeId === t.id) + '">' +
+        '<span class="t-opt-name">' + esc(t.name) + '</span>' +
+        '<span class="t-opt-count">' + countLabel(n) + '</span></button>';
+    }).join("") +
+      '<button type="button" class="theme-option mix-option" data-theme-id="' + MIX_ID +
+        '" aria-pressed="' + String(selectedThemeId === MIX_ID) + '">' +
+        '<span class="t-opt-name">Misturar todos os temas</span>' +
+        '<span class="t-opt-count">' + countLabel(poolFor(MIX_ID).length) + ' juntos</span></button>';
+
+    var summary = themeSummaryHTML();
+    $("themeSummary").innerHTML = summary;
+    $("themeSummary").className = "source-summary" + (isThemeShort() ? " warn" : "");
+    $("themeSummary2").innerHTML = summary;
+    $("themeSummary2").className = "source-summary" + (isThemeShort() ? " warn" : "");
+
+    var mine = totalCustomWords();
+    $("tabWordsCount").textContent = mine;
+    $("tabWordsCount2").textContent = mine;
+    $("customCountPill").textContent = mine + (mine === 1 ? " palavra sua" : " palavras suas");
+
+    /* lista de temas para montar (aba Temas e palavras) */
+    var current = editingTheme();
+    $("themeList").innerHTML = themes.map(function(t){
+      var detail = t.id === "biblico"
+        ? WORDS.length + " do jogo" + (t.words.length ? " + " + countLabel(t.words.length) + " suas" : "")
+        : (t.words.length ? countLabel(t.words.length) + " suas" : "vazio — coloque as suas");
+      return '<button type="button" class="theme-option" data-edit-theme-id="' + esc(t.id) +
+        '" aria-pressed="' + String(editingThemeId === t.id) + '">' +
+        '<span class="t-opt-name">' + esc(t.name) + '</span>' +
+        '<span class="t-opt-count">' + detail + '</span></button>';
+    }).join("");
+
+    if (document.activeElement !== $("renameThemeName"))
+      $("renameThemeName").value = current.name;
+    var isBuiltin = current.id === "biblico";
+    $("deleteThemeBtn").classList.toggle("hidden", isBuiltin);
+    $("builtinThemeNote").textContent = isBuiltin
+      ? "O tema Bíblico já traz as " + WORDS.length + " palavras do jogo e não pode ser excluído. " +
+        "Você pode renomear e adicionar as suas palavras a ele."
+      : "Excluir apaga o tema “" + current.name + "” e as " + countLabel(current.words.length) + " dele.";
+
+    /* formulário e lista do tema escolhido */
+    $("wordFormTitle").textContent = editingIndex >= 0
+      ? "2. Editar palavra" : "2. Nova palavra no tema " + current.name;
+    $("wordFormSub").textContent = "Pode ser uma palavra só ou uma expressão, como “ARCA DE NOÉ” ou “COPA DO MUNDO”. " +
+      "Ela entra no tema que estiver escolhido em “Tema desta palavra”.";
+    var select = $("wordThemeSelect");
+    var keepValue = select.value;
+    select.innerHTML = themes.map(function(t){
+      return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>';
+    }).join("");
+    /* palavra nova entra no tema que está sendo montado; ao editar, o
+       seletor pode ser trocado para mover a palavra para outro tema */
+    select.value = (editingIndex >= 0 && themeById(keepValue)) ? keepValue : current.id;
+
+    $("listTitle").textContent = "Palavras do tema " + current.name;
+    $("listSub").textContent = isBuiltin
+      ? "As " + WORDS.length + " palavras do jogo já estão neste tema. Abaixo ficam as que você adicionou:"
+      : (current.words.length
+          ? "Estas são as palavras que você colocou neste tema:"
+          : "Este tema ainda está vazio. Coloque a primeira palavra no formulário ao lado!");
+    $("playThemeBtn").textContent = wordsReturnTo === "game"
+      ? "Usar “" + current.name + "” na próxima partida"
+      : "Jogar com o tema " + current.name;
+    renderWordList();
+  }
+  function renderSource(){ renderThemes(); }
+  function setSelectedTheme(id){
+    selectedThemeId = id;
+    if (id !== MIX_ID) editingThemeId = id;
+    saveThemes(); renderThemes();
+  }
+  $("themePicker").addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest("button[data-theme-id]") : null;
+    if (btn) setSelectedTheme(btn.dataset.themeId);
+  });
+  $("themeList").addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest("button[data-edit-theme-id]") : null;
+    if (!btn || btn.dataset.editThemeId === editingThemeId) return;
+    editingThemeId = btn.dataset.editThemeId;
+    editingIndex = -1;
+    $("wordThemeSelect").value = editingThemeId;
+    resetWordFormFields();
+    saveThemes(); renderThemes();
+    setFormMsg("Agora você está montando o tema “" + editingTheme().name + "”.", "ok");
+  });
+  function themeNameTaken(name, ignoreId){
+    var target = normalize(name);
+    return themes.some(function(t){ return t.id !== ignoreId && normalize(t.name) === target; });
+  }
+  function addTheme(){
+    var name = cleanThemeName($("newThemeName").value);
+    if (name.length < 2){
+      setFormMsg("Escreva o nome do novo tema, por exemplo: Geografia.", "error");
+      $("newThemeName").focus(); return;
+    }
+    if (themeNameTaken(name, null)){
+      setFormMsg("Já existe um tema chamado “" + name + "”.", "error");
+      $("newThemeName").focus(); return;
+    }
+    var theme = { id: "tema-" + Date.now().toString(36), name: name, words: [] };
+    themes.push(theme);
+    editingThemeId = theme.id;
+    selectedThemeId = theme.id;
+    editingIndex = -1;
+    $("newThemeName").value = "";
+    $("wordThemeSelect").value = theme.id;
+    resetWordFormFields();
+    saveThemes(); renderThemes();
+    setFormMsg("Tema “" + name + "” criado e já escolhido para a partida. " +
+      "Agora cadastre as palavras dele aqui embaixo!", "ok");
+    $("customWord").focus();
+  }
+  $("addThemeBtn").addEventListener("click", addTheme);
+  $("newThemeName").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); addTheme(); }
+  });
+  function renameTheme(){
+    var current = editingTheme();
+    var name = cleanThemeName($("renameThemeName").value);
+    if (name.length < 2){
+      setFormMsg("O tema precisa de um nome com pelo menos 2 letras.", "error");
+      $("renameThemeName").focus(); return;
+    }
+    if (themeNameTaken(name, current.id)){
+      setFormMsg("Já existe outro tema chamado “" + name + "”.", "error");
+      $("renameThemeName").focus(); return;
+    }
+    var old = current.name;
+    current.name = name;
+    saveThemes(); renderThemes();
+    setFormMsg("Tema “" + old + "” agora se chama “" + name + "”.", "ok");
+  }
+  $("renameThemeBtn").addEventListener("click", renameTheme);
+  $("renameThemeName").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); renameTheme(); }
+  });
+  $("deleteThemeBtn").addEventListener("click", function(){
+    var current = editingTheme();
+    if (current.id === "biblico") return;
+    askConfirm("Excluir o tema “" + current.name + "”?",
+      "As " + countLabel(current.words.length) + " deste tema serão apagadas deste aparelho. " +
+      "Os outros temas continuam como estão.",
+      function(){
+        themes = themes.filter(function(t){ return t.id !== current.id; });
+        if (selectedThemeId === current.id) selectedThemeId = "biblico";
+        editingThemeId = "biblico";
+        editingIndex = -1;
+        resetWordFormFields();
+        saveThemes(); renderThemes();
+        setFormMsg("Tema “" + current.name + "” excluído.", "ok");
+      });
+  });
+  $("playThemeBtn").addEventListener("click", function(){
+    selectedThemeId = editingThemeId;
+    saveThemes(); renderThemes();
+    closeWords();
+  });
+
+  /* ---- palavras dentro do tema ---- */
+  function setFormMsg(text, kind){
+    var box = $("wordFormMsg");
+    box.textContent = text || "";
+    box.className = "form-msg" + (text ? " show " + (kind || "ok") : "");
+  }
+  function renderWordList(){
+    var current = editingTheme();
+    var box = $("customList");
+    if (!current.words.length){
+      box.innerHTML = '<div class="empty-words"><b>Nenhuma palavra sua neste tema ainda.</b><br>' +
+        (current.id === "biblico"
+          ? 'As ' + WORDS.length + ' do jogo já valem. Se quiser, adicione as do culto ou da lição de hoje!'
+          : 'Escreva a primeira no formulário — você é quem monta as questões deste tema!') + '</div>';
+      return;
+    }
+    box.innerHTML = current.words.map(function(w, i){
+      return '<div class="custom-item' + (i === editingIndex ? " editing" : "") + '">' +
+        '<div class="custom-info"><div class="custom-word">' + esc(w.word) + '</div>' +
+        '<div class="custom-meta"><span class="custom-cat">' + esc(w.category) + '</span>' +
+        '<span>' + esc(w.hint) + '</span></div></div>' +
+        '<div class="custom-actions">' +
+        '<button type="button" class="mini-btn" data-action="edit" data-index="' + i +
+          '" aria-label="Editar ' + esc(w.word) + '" title="Editar">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>' +
+        '<button type="button" class="mini-btn danger" data-action="delete" data-index="' + i +
+          '" aria-label="Excluir ' + esc(w.word) + '" title="Excluir">' +
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14M10 11v6M14 11v6"/></svg></button>' +
+        '</div></div>';
+    }).join("");
+  }
+  function resetWordFormFields(){
+    $("customWord").value = ""; $("customCategory").value = ""; $("customHint").value = "";
+    $("addWordBtn").textContent = "Adicionar palavra";
+    $("cancelEditBtn").classList.add("hidden");
+  }
+  function resetWordForm(){
+    editingIndex = -1;
+    resetWordFormFields();
+    renderThemes();
+  }
+  function findDuplicateIn(theme, word, ignoreIndex){
+    var target = normalize(word);
+    for (var i = 0; i < theme.words.length; i++){
+      if (i !== ignoreIndex && normalize(theme.words[i].word) === target) return i;
+    }
+    if (theme.id === "biblico"){
+      for (var j = 0; j < WORDS.length; j++){
+        if (normalize(WORDS[j][0]) === target) return 10000 + j;
+      }
+    }
+    return -1;
+  }
+  $("wordForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var target = themeById($("wordThemeSelect").value) || editingTheme();
+    var word = cleanWord($("customWord").value);
+    if (normalize(word).length < 2){
+      setFormMsg("Escreva uma palavra com pelo menos 2 letras.", "error");
+      $("customWord").focus(); return;
+    }
+    var sameTheme = target.id === editingThemeId;
+    if (findDuplicateIn(target, word, sameTheme ? editingIndex : -1) >= 0){
+      setFormMsg("“" + word + "” já está no tema " + target.name + ".", "error");
+      $("customWord").focus(); return;
+    }
+    var entry = {
+      word: word,
+      category: $("customCategory").value.trim().slice(0, 30) || target.name,
+      hint: $("customHint").value.trim().slice(0, 140) || "Descubra a palavra escondida!"
+    };
+    var wasEditing = editingIndex >= 0;
+    if (wasEditing && sameTheme) target.words[editingIndex] = entry;
+    else {
+      if (wasEditing) editingTheme().words.splice(editingIndex, 1);
+      target.words.push(entry);
+    }
+    editingThemeId = target.id;
+    saveThemes(); resetWordForm();
+    $("wordThemeSelect").value = target.id;
+    setFormMsg(wasEditing
+      ? "“" + word + "” foi atualizada no tema " + target.name + " e já está salva."
+      : "“" + word + "” entrou no tema " + target.name + " (" +
+        countLabel(themeCount(target)) + " no total) e já está salva neste aparelho.", "ok");
+    $("customWord").focus();
+  });
+  $("cancelEditBtn").addEventListener("click", function(){
+    resetWordForm(); setFormMsg("");
+    $("customWord").focus();
+  });
+  $("customList").addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn) return;
+    var current = editingTheme();
+    var i = parseInt(btn.dataset.index, 10), w = current.words[i];
+    if (!w) return;
+    if (btn.dataset.action === "edit"){
+      editingIndex = i;
+      $("customWord").value = w.word;
+      $("customCategory").value = w.category;
+      $("customHint").value = w.hint;
+      $("wordThemeSelect").value = current.id;
+      $("addWordBtn").textContent = "Salvar alteração";
+      $("cancelEditBtn").classList.remove("hidden");
+      setFormMsg("Editando “" + w.word + "”. Para mover para outro tema, troque o “Tema desta palavra”.", "ok");
+      renderThemes();
+      $("customWord").focus();
+      $("customWord").scrollIntoView({block: "center", behavior: reduced ? "auto" : "smooth"});
+    } else {
+      current.words.splice(i, 1);
+      if (editingIndex === i) resetWordForm();
+      else { if (editingIndex > i) editingIndex--; saveThemes(); renderThemes(); }
+      saveThemes();
+      setFormMsg("“" + w.word + "” foi excluída do tema " + current.name + ".", "ok");
+    }
+  });
+  $("bulkAddBtn").addEventListener("click", function(){
+    var current = editingTheme();
+    var lines = $("bulkWords").value.split(/\n+/).map(function(l){ return l.trim(); })
+      .filter(function(l){ return l.length; });
+    if (!lines.length){
+      setFormMsg("Cole pelo menos uma palavra, uma por linha.", "error");
+      $("bulkWords").focus(); return;
+    }
+    var added = 0, skipped = 0;
+    lines.forEach(function(line){
+      var parts = line.split("|").map(function(x){ return x.trim(); });
+      var word = cleanWord(parts[0]);
+      if (normalize(word).length < 2 || findDuplicateIn(current, word, -1) >= 0){ skipped++; return; }
+      current.words.push({
+        word: word,
+        category: (parts[1] || "").slice(0, 30) || current.name,
+        hint: (parts[2] || "").slice(0, 140) || "Descubra a palavra escondida!"
+      });
+      added++;
+    });
+    saveThemes(); renderThemes();
+    if (added) $("bulkWords").value = "";
+    setFormMsg(added
+      ? added + (added === 1 ? " palavra adicionada" : " palavras adicionadas") +
+        " ao tema " + current.name + " (" + countLabel(themeCount(current)) + " no total)" +
+        (skipped ? ". " + skipped + " repetida(s) ou inválida(s) ficaram de fora." : ", salvas neste aparelho.")
+      : "Nenhuma palavra nova entrou no tema " + current.name + ": confira se não estão repetidas.",
+      added ? "ok" : "error");
+  });
+  function openWords(from){
+    wordsReturnTo = from || "setup";
+    if (wordsReturnTo === "setup" && selectedThemeId !== MIX_ID) editingThemeId = selectedThemeId;
+    $("setupScreen").classList.add("hidden");
+    $("gameScreen").classList.add("hidden");
+    $("wordsScreen").classList.remove("hidden");
+    $("wordsNote").classList.toggle("hidden", wordsReturnTo !== "game");
+    $("backFromWordsBtn").textContent = wordsReturnTo === "game" ? "Voltar ao jogo" : "Voltar";
+    renderThemes();
+    window.scrollTo(0, 0);
+    if (document.documentElement.dataset.hatchTarget === "tv") $("backFromWordsBtn").focus();
+    else $("customWord").focus();
+  }
+  function closeWords(){
+    $("wordsScreen").classList.add("hidden");
+    renderThemes();
+    if (wordsReturnTo === "game"){
+      $("gameScreen").classList.remove("hidden");
+      /* voltar para o jogo redesenha o painel sem perder as letras já reveladas */
+      syncControls();
+      $("wordsBtn").focus();
+    } else {
+      $("setupScreen").classList.remove("hidden");
+      $("startBtn").focus();
+    }
+    window.scrollTo(0, 0);
+  }
+  $("tabWords").addEventListener("click", function(){ openWords("setup"); });
+  $("openWordsBtn").addEventListener("click", function(){ openWords("setup"); });
+  $("wordsBtn").addEventListener("click", function(){ openWords("game"); });
+  $("backFromWordsBtn").addEventListener("click", closeWords);
+  $("tabPlay2").addEventListener("click", closeWords);
+  $("tabWords2").addEventListener("click", function(){ $("customWord").focus(); });
+  loadThemes();
+  renderThemes();
+
+  /* ================= teclado ================= */
+  var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇ".split("");
+  var keyBtns = {};
+  (function buildKeyboard(){
+    var kb = $("keyboard");
+    LETTERS.forEach(function(letter){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "key"; b.textContent = letter;
+      b.setAttribute("aria-label", "Letra " + letter);
+      b.addEventListener("click", function(){ pickLetter(letter); });
+      kb.appendChild(b); keyBtns[letter] = b;
+    });
+  })();
+
+  /* ================= placar ================= */
+  function renderScoreboard(popIndex){
+    var sb = $("scoreboard");
+    sb.className = "scoreboard n" + state.teams.length;
+    sb.innerHTML = state.teams.map(function(t, i){
+      return '<div class="team-card' + (i === state.turn && state.phase !== "over" ? " active" : "") +
+        (i === popIndex ? " pop" : "") + '" style="--tc:' + t.color + '">' +
+        '<div class="tname"><span class="team-dot" style="background:' + t.color + '"></span>' + esc(t.name) + '</div>' +
+        '<div class="tscore">' + t.score + ' <small>pontos</small></div>' +
+        '<span class="turn-tag">Sua vez!</span></div>';
+    }).join("");
+    $("roundPill").innerHTML = "Rodada <b>" + state.round + "</b> de " + state.totalRounds;
+  }
+  function setStatus(html, kind){
+    $("statusText").innerHTML = html;
+    $("status").className = "status" + (kind ? " " + kind : "");
+  }
+  function teamName(i){ return "<b>" + esc(state.teams[i].name) + "</b>"; }
+
+  /* ================= palavra ================= */
+  function wordLetters(){
+    return state.current[0].split("").filter(function(c){ return /[A-ZÀ-ÚÇ]/i.test(c); });
+  }
+  /* Letras já reveladas/tentadas vivem em state.revealed/state.used durante
+     TODA a rodada: girar de novo, passar a vez, trocar de tela ou redesenhar
+     a interface nunca limpa esse estado. Só startRound() (nova palavra) zera.
+     renderWord() pode ser chamado quantas vezes for: ele sempre redesenha o
+     painel a partir desse estado, então a letra revelada permanece visível. */
+  var renderedShown = {}; // letras já desenhadas no painel (para animar só as novas)
+  var lastWordSignature = null; // último painel desenhado; redesenhar igual não mexe no DOM
+  function isRevealed(letter){
+    return !!(state.revealed[letter] || state.used[letter] === "hit");
+  }
+  function renderWord(){
+    if (!state.current) return false;
+    var word = state.current[0];
+    var total = wordLetters().length;
+    var shown = wordLetters().filter(function(c){ return isRevealed(baseLetter(c)); }).length;
+    var box = $("wordBox");
+    var signature = word + "|" + wordLetters().map(function(c){
+      var base = baseLetter(c);
+      return isRevealed(base) ? base : "·";
+    }).join("");
+    if (signature === lastWordSignature && box.children.length){
+      $("progressText").textContent = shown + " de " + total + " letras descobertas";
+      return shown === total;
+    }
+    lastWordSignature = signature;
+    box.className = "word" + (total > 11 ? " long" : "");
+    box.innerHTML = word.split(" ").map(function(group){
+      return '<span class="word-group">' + group.split("").map(function(c){
+        var base = baseLetter(c);
+        var isShown = isRevealed(base);
+        var isNew = isShown && !renderedShown[base];
+        return '<span class="tile' + (isShown ? " shown" : "") +
+          (isNew ? " just-revealed" : "") + '">' + (isShown ? esc(c) : "·") + '</span>';
+      }).join("") + "</span>";
+    }).join("");
+    wordLetters().forEach(function(c){
+      var base = baseLetter(c);
+      if (isRevealed(base)) renderedShown[base] = true;
+    });
+    $("progressText").textContent = shown + " de " + total + " letras descobertas";
+    return shown === total;
+  }
+  function renderKeyboard(){
+    LETTERS.forEach(function(letter){
+      var b = keyBtns[letter], st = state.used[letter];
+      b.className = "key" + (st === "hit" ? " hit" : st === "miss" ? " miss" : "");
+      b.disabled = !!st || state.phase !== "letter";
+    });
+    $("keyboard").classList.toggle("armed", state.phase === "letter");
+  }
+  function syncControls(){
+    $("spinBtn").disabled = state.phase !== "spin";
+    $("guessBtn").disabled = !(state.phase === "spin" || state.phase === "letter");
+    $("skipBtn").disabled = state.phase === "spinning" || state.phase === "busy" || state.phase === "over";
+    $("restartBtn").disabled = state.phase === "spinning" || state.phase === "busy";
+    $("wordsBtn").disabled = state.phase === "spinning" || state.phase === "busy";
+    /* toda mudança de fase redesenha palavra e teclado a partir do estado
+       da rodada, preservando letras reveladas e já tentadas */
+    renderWord();
+    renderKeyboard();
+  }
+
+  /* ================= fluxo da partida ================= */
+  function shuffledDeck(){
+    var idx = state.activeWords.map(function(_, i){ return i; });
+    for (var i = idx.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
+    }
+    return idx;
+  }
+  function startMatch(){
+    var inputs = $("teamInputs").querySelectorAll("input");
+    state.teams = [];
+    for (var i = 0; i < state.teamCount; i++){
+      var name = (inputs[i] && inputs[i].value.trim()) || TEAM_DEFS[i].name;
+      state.teams.push({name: name, color: TEAM_DEFS[i].color, score: 0});
+    }
+    var pool = activeWordsList();
+    if (!pool.length){
+      openWords("setup");
+      setFormMsg("O tema “" + selectedLabel() + "” ainda não tem nenhuma palavra. " +
+        "Cadastre as suas aqui — uma por rodada já resolve — e depois toque em “Jogar com este tema”.", "error");
+      return;
+    }
+    state.activeWords = pool;
+    state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+    $("setupScreen").classList.add("hidden");
+    $("wordsScreen").classList.add("hidden");
+    $("gameScreen").classList.remove("hidden");
+    $("winnerOverlay").classList.add("hidden");
+    startRound();
+    $("spinBtn").focus();
+  }
+  function startRound(){
+    if (!state.deck.length){
+      state.deck = shuffledDeck();
+      // evita repetir a mesma palavra logo em seguida ao reembaralhar
+      if (state.deck.length > 1 && state.current &&
+          state.activeWords[state.deck[state.deck.length - 1]][0] === state.current[0]){
+        var tmp = state.deck[0];
+        state.deck[0] = state.deck[state.deck.length - 1];
+        state.deck[state.deck.length - 1] = tmp;
+      }
+    }
+    state.current = state.activeWords[state.deck.pop()];
+    /* único ponto que limpa letras reveladas/tentadas: nova palavra/rodada
+       (reiniciar a partida e jogar de novo também passam por aqui) */
+    state.used = {}; state.revealed = {}; state.spinValue = null;
+    renderedShown = {}; lastWordSignature = null;
+    state.roundEarned = state.teams.map(function(){ return 0; });
+    state.turn = state.starter % state.teams.length;
+    state.phase = "spin";
+    $("themeBrand").textContent = "Tema: " + selectedLabel();
+    $("catChip").textContent = state.current[1];
+    $("hintText").innerHTML = "Dica: <b>" + esc(state.current[2]) + "</b>";
+    $("valueChip").textContent = "";
+    renderScoreboard(); renderWord(); syncControls();
+    setStatus(teamName(state.turn) + ", é a sua vez! Gire a roda.");
+  }
+  function nextTurn(){
+    state.turn = (state.turn + 1) % state.teams.length;
+    state.phase = "spin"; state.spinValue = null;
+    $("valueChip").textContent = "";
+    renderScoreboard(); syncControls();
+    setStatus(teamName(state.turn) + ", é a sua vez! Gire a roda.");
+    $("spinBtn").focus();
+  }
+
+  /* ---- girar ---- */
+  var tickTimer = null;
+  $("spinBtn").addEventListener("click", function(){
+    if (state.phase !== "spin") return;
+    state.phase = "spinning"; syncControls();
+    setStatus(teamName(state.turn) + " girou a roda…");
+    $("valueChip").textContent = "";
+
+    var idx = Math.floor(Math.random() * SEGMENTS.length);
+    var jitter = (Math.random() * 16 - 8);
+    // centro do segmento i fica em i*SEG (0 = topo); queremos ele no ponteiro (topo)
+    var targetMod = ((-(idx * SEG + SEG / 2) + jitter) % 360 + 360) % 360;
+    var currentMod = ((state.rotation % 360) + 360) % 360;
+    var delta = ((targetMod - currentMod) + 360) % 360;
+    var duration = reduced ? 350 : 4300;
+    state.rotation += (reduced ? 360 : 5 * 360) + delta;
+    rotor.style.transition = "transform " + duration + "ms cubic-bezier(.12,.82,.08,1)";
+    rotor.style.transform = "rotate(" + state.rotation + "deg)";
+
+    if (!reduced){
+      var ticks = 0;
+      (function tick(){
+        if (ticks++ > 34) return;
+        sfx.tick();
+        tickTimer = setTimeout(tick, 55 + ticks * ticks * 3.4);
+      })();
+    }
+    setTimeout(function(){
+      clearTimeout(tickTimer);
+      resolveSpin(SEGMENTS[idx]);
+    }, duration + 60);
+  });
+
+  function resolveSpin(seg){
+    if (seg.value === "pass"){
+      sfx.pass();
+      state.phase = "busy"; syncControls();
+      $("valueChip").textContent = "Passa a vez!";
+      setStatus("Que pena, " + teamName(state.turn) + "! Caiu em <b>Passa a vez</b>.", "bad");
+      setTimeout(nextTurn, reduced ? 500 : 1900);
+      return;
+    }
+    state.spinValue = seg.value;
+    state.phase = "letter";
+    $("valueChip").textContent = "Valendo " + seg.value + " pontos por letra!";
+    setStatus("Vale <b>" + seg.value + " pontos</b> por letra, " + teamName(state.turn) + ". Escolha uma letra!");
+    beep(784, .18, "sine", .18); beep(1046, .24, "sine", .16, .12);
+    syncControls();
+    var firstKey = LETTERS.map(function(l){ return keyBtns[l]; }).filter(function(b){ return !b.disabled; })[0];
+    if (firstKey && document.documentElement.dataset.hatchTarget === "tv") firstKey.focus();
+  }
+
+  /* ---- escolher letra ---- */
+  function pickLetter(letter){
+    if (state.phase !== "letter" || state.used[letter]) return;
+    var count = wordLetters().filter(function(c){ return baseLetter(c) === letter; }).length;
+    if (count > 0){
+      state.used[letter] = "hit"; state.revealed[letter] = true;
+      var gained = state.spinValue * count;
+      state.teams[state.turn].score += gained;
+      state.roundEarned[state.turn] += gained;
+      sfx.good();
+      var complete = renderWord();
+      renderScoreboard(state.turn);
+      if (complete){
+        finishRound(state.turn, 200, "descobriu a última letra");
+        return;
+      }
+      state.phase = "spin"; state.spinValue = null;
+      $("valueChip").textContent = "";
+      setStatus("Muito bem, " + teamName(state.turn) + "! A letra <b>" + letter + "</b> aparece " +
+        count + (count === 1 ? " vez" : " vezes") + ": <b>+" + gained + " pontos</b>. Gire de novo ou responda a palavra!", "good");
+      syncControls();
+      $("spinBtn").focus();
+    } else {
+      state.used[letter] = "miss";
+      sfx.bad();
+      state.phase = "busy"; syncControls();
+      setStatus("A letra <b>" + letter + "</b> não está na palavra. " + teamName(state.turn) + " passa a vez.", "bad");
+      setTimeout(nextTurn, reduced ? 500 : 1800);
+    }
+  }
+
+  /* ---- responder a palavra ---- */
+  $("guessBtn").addEventListener("click", function(){
+    if (!(state.phase === "spin" || state.phase === "letter")) return;
+    $("guessSub").innerHTML = teamName(state.turn) + ", qual é a palavra? Se acertar, ganha " +
+      "<b style='color:var(--gold)'>300 pontos</b> de bônus. Se errar, passa a vez!";
+    $("guessInput").value = "";
+    $("guessOverlay").classList.remove("hidden");
+    setTimeout(function(){ $("guessInput").focus(); }, 60);
+  });
+  function closeGuess(){
+    $("guessOverlay").classList.add("hidden");
+    renderWord(); renderKeyboard();
+  }
+  $("guessCancel").addEventListener("click", closeGuess);
+  $("guessConfirm").addEventListener("click", submitGuess);
+  $("guessInput").addEventListener("keydown", function(e){
+    if (e.key === "Enter"){ e.preventDefault(); submitGuess(); }
+  });
+  function submitGuess(){
+    var answer = normalize($("guessInput").value);
+    if (!answer){ $("guessInput").focus(); return; }
+    closeGuess();
+    if (answer === normalize(state.current[0])){
+      wordLetters().forEach(function(c){ state.revealed[baseLetter(c)] = true; });
+      renderWord();
+      finishRound(state.turn, 300, "respondeu a palavra inteira");
+    } else {
+      sfx.bad();
+      state.phase = "busy"; syncControls();
+      setStatus("Não é essa, " + teamName(state.turn) + "! A palavra continua escondida. Passa a vez.", "bad");
+      setTimeout(nextTurn, reduced ? 500 : 2000);
+    }
+  }
+
+  /* ---- fim de rodada / partida ---- */
+  function finishRound(winnerIdx, bonus, how){
+    state.phase = "roundEnd";
+    state.teams[winnerIdx].score += bonus;
+    sfx.fanfare();
+    confettiBurst(90);
+    renderScoreboard(winnerIdx); syncControls();
+    setStatus(teamName(winnerIdx) + " " + how + "! <b>+" + bonus + " pontos</b> de bônus.", "good");
+    $("roundTitle").textContent = state.round >= state.totalRounds ? "Última rodada encerrada!" : "Rodada " + state.round + " encerrada!";
+    $("roundWord").textContent = state.current[0];
+    $("roundMsg").innerHTML = teamName(winnerIdx) + " " + how + " e ganhou <b style='color:var(--gold)'>" +
+      bonus + " pontos</b> de bônus.";
+    $("nextRoundBtn").textContent = state.round >= state.totalRounds ? "Ver o vencedor" : "Próxima rodada";
+    setTimeout(function(){
+      $("roundOverlay").classList.remove("hidden");
+      $("nextRoundBtn").focus();
+    }, reduced ? 250 : 1100);
+  }
+  $("nextRoundBtn").addEventListener("click", function(){
+    $("roundOverlay").classList.add("hidden");
+    if (state.round >= state.totalRounds){ showWinner(); return; }
+    state.round++; state.starter++;
+    startRound();
+    $("spinBtn").focus();
+  });
+  function showWinner(){
+    state.phase = "over"; syncControls(); renderScoreboard();
+    var sorted = state.teams.slice().sort(function(a, b){ return b.score - a.score; });
+    var top = sorted[0].score;
+    var winners = sorted.filter(function(t){ return t.score === top; });
+    if (winners.length > 1){
+      $("winnerTitle").textContent = "Deu empate!";
+      $("winnerMsg").innerHTML = winners.map(function(t){ return "<b style='color:" + t.color + "'>" + esc(t.name) + "</b>"; }).join(" e ") +
+        " terminaram com <b style='color:var(--gold)'>" + top + " pontos</b>. Que disputa boa!";
+    } else {
+      $("winnerTitle").textContent = "Temos um vencedor!";
+      $("winnerMsg").innerHTML = "Parabéns, <b style='color:" + winners[0].color + "'>" + esc(winners[0].name) +
+        "</b>! Vocês venceram com <b style='color:var(--gold)'>" + top + " pontos</b>.";
+    }
+    $("ranking").innerHTML = sorted.map(function(t, i){
+      return '<div class="rank-row' + (t.score === top ? " first" : "") + '">' +
+        '<span class="pos">' + (i + 1) + 'º</span>' +
+        '<span class="team-dot" style="background:' + t.color + '"></span>' + esc(t.name) +
+        '<span class="pts">' + t.score + '</span></div>';
+    }).join("");
+    $("winnerOverlay").classList.remove("hidden");
+    sfx.fanfare(); confettiBurst(160);
+    $("playAgainBtn").focus();
+  }
+  $("playAgainBtn").addEventListener("click", function(){
+    state.teams.forEach(function(t){ t.score = 0; });
+    var pool = activeWordsList();
+    if (pool.length) state.activeWords = pool;
+    state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+    $("winnerOverlay").classList.add("hidden");
+    startRound();
+    $("spinBtn").focus();
+  });
+  $("changeTeamsBtn").addEventListener("click", function(){
+    $("winnerOverlay").classList.add("hidden");
+    $("gameScreen").classList.add("hidden");
+    $("wordsScreen").classList.add("hidden");
+    $("setupScreen").classList.remove("hidden");
+    renderSource();
+    state.phase = "setup";
+    $("startBtn").focus();
+  });
+
+  /* ---- nova rodada / reiniciar (com confirmação) ---- */
+  var confirmAction = null;
+  function askConfirm(title, msg, action){
+    $("confirmTitle").textContent = title;
+    $("confirmMsg").textContent = msg;
+    confirmAction = action;
+    $("confirmOverlay").classList.remove("hidden");
+    $("confirmYes").focus();
+  }
+  $("confirmNo").addEventListener("click", function(){ $("confirmOverlay").classList.add("hidden"); });
+  $("confirmYes").addEventListener("click", function(){
+    $("confirmOverlay").classList.add("hidden");
+    if (confirmAction) confirmAction();
+    confirmAction = null;
+  });
+  $("skipBtn").addEventListener("click", function(){
+    var last = state.round >= state.totalRounds;
+    askConfirm("Pular para uma nova rodada?",
+      "A palavra atual será revelada e " +
+      (last ? "a partida termina." : "começa a rodada " + (state.round + 1) + ".") +
+      " Os pontos continuam como estão.",
+      function(){
+        wordLetters().forEach(function(c){ state.revealed[baseLetter(c)] = true; });
+        renderWord();
+        if (last){ showWinner(); return; }
+        state.round++; state.starter++;
+        startRound();
+        $("spinBtn").focus();
+      });
+  });
+  $("restartBtn").addEventListener("click", function(){
+    askConfirm("Reiniciar a partida?",
+      "Os pontos de todas as equipes voltam a zero e o jogo recomeça na rodada 1.",
+      function(){
+        state.teams.forEach(function(t){ t.score = 0; });
+        var pool = activeWordsList();
+        if (pool.length) state.activeWords = pool;
+        state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+        startRound();
+        $("spinBtn").focus();
+      });
+  });
+
+  /* ---- tela cheia ---- */
+  $("fsBtn").addEventListener("click", function(){
+    try{
+      if (document.fullscreenElement){ document.exitFullscreen(); }
+      else if (document.documentElement.requestFullscreen){
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function(){ fsFallback(); });
+      } else fsFallback();
+    }catch(e){ fsFallback(); }
+  });
+  function fsFallback(){
+    setStatus("A tela cheia não abriu aqui. No computador, aperte <b>F11</b> para deixar o jogo em tela cheia na TV ou no projetor.");
+  }
+
+  /* ---- confete ---- */
+  function confettiBurst(n){
+    if (reduced) return;
+    var box = $("confetti"), colors = ["#ffc61a","#ff4f8b","#2ea8ff","#2ee06f","#9b5cff","#ff8a00"];
+    box.innerHTML = ""; box.classList.remove("hidden");
+    for (var i = 0; i < n; i++){
+      var piece = document.createElement("i");
+      var size = 7 + Math.random() * 8;
+      piece.style.left = (Math.random() * 100) + "%";
+      piece.style.width = size + "px";
+      piece.style.height = (size * (Math.random() > .5 ? 1 : .45)) + "px";
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDuration = (2.2 + Math.random() * 1.8) + "s";
+      piece.style.animationDelay = (Math.random() * .5) + "s";
+      if (Math.random() > .6) piece.style.borderRadius = "50%";
+      box.appendChild(piece);
+    }
+    setTimeout(function(){ box.classList.add("hidden"); box.innerHTML = ""; }, 4800);
+  }
+
+  /* ---- teclado físico e controle remoto (setas) ---- */
+  document.addEventListener("keydown", function(e){
+    var typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if (e.key === "Escape"){
+      var anyOverlay = ["guessOverlay","confirmOverlay"].some(function(id){
+        return !$(id).classList.contains("hidden");
+      });
+      ["guessOverlay","confirmOverlay"].forEach(function(id){ $(id).classList.add("hidden"); });
+      if (!anyOverlay && !$("wordsScreen").classList.contains("hidden")) closeWords();
+      return;
+    }
+    if (typing) return;
+    if (/^[a-zç]$/i.test(e.key) && state.phase === "letter" &&
+        $("guessOverlay").classList.contains("hidden")){
+      pickLetter(e.key.toUpperCase());
+      return;
+    }
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].indexOf(e.key) >= 0){
+      e.preventDefault();
+      moveFocus(e.key);
+    }
+  });
+  function moveFocus(dir){
+    var els = Array.prototype.slice.call(
+      document.querySelectorAll("button:not(:disabled), input, textarea, summary"))
+      .filter(function(el){
+        var r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && el.offsetParent !== null;
+      });
+    if (!els.length) return;
+    var cur = document.activeElement;
+    if (els.indexOf(cur) < 0){ els[0].focus(); return; }
+    var c = cur.getBoundingClientRect();
+    var cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+    var best = null, bestScore = Infinity;
+    els.forEach(function(el){
+      if (el === cur) return;
+      var r = el.getBoundingClientRect();
+      var dx = (r.left + r.width / 2) - cx, dy = (r.top + r.height / 2) - cy;
+      var ok = (dir === "ArrowRight" && dx > 8) || (dir === "ArrowLeft" && dx < -8) ||
+               (dir === "ArrowDown" && dy > 8) || (dir === "ArrowUp" && dy < -8);
+      if (!ok) return;
+      var primary = (dir === "ArrowLeft" || dir === "ArrowRight") ? Math.abs(dx) : Math.abs(dy);
+      var secondary = (dir === "ArrowLeft" || dir === "ArrowRight") ? Math.abs(dy) : Math.abs(dx);
+      var score = primary + secondary * 2.4;
+      if (score < bestScore){ bestScore = score; best = el; }
+    });
+    if (best) best.focus();
+  }
+
+  $("startBtn").addEventListener("click", startMatch);
+  if (document.documentElement.dataset.hatchTarget === "tv") $("startBtn").focus();
+})();
+</script>
+</body>
+</html>
