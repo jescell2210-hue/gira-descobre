@@ -1207,7 +1207,8 @@
     teamCount: 2, totalRounds: 6, round: 1, turn: 0, starter: 0,
     teams: [], phase: "setup", // spin | spinning | letter | answer | busy | roundEnd | over
     current: null, used: {}, revealed: {}, spinValue: null,
-    rotation: 0, deck: [], roundEarned: [], activeWords: WORDS
+    rotation: 0, roundEarned: [], activeWords: WORDS,
+    matchThemeId: "biblico", matchUsed: {}, matchHistory: []
   };
 
   function normalize(str){
@@ -1358,10 +1359,16 @@
         themes: themes, selectedThemeId: selectedThemeId, editingThemeId: editingThemeId
       }));
     }catch(e){}
+    /* palavra removida/editada/tema excluído: sai da lista de usadas;
+       palavra nova que já foi usada em outro tema entra já marcada */
+    if (usedLoaded){ reconcileUsed(); saveUsed(); }
   }
   function themePool(theme){
-    var mine = theme.words.map(function(w){ return [w.word, w.category, w.hint]; });
-    return theme.id === "biblico" ? WORDS.concat(mine) : mine;
+    /* o 4º item é o tema de origem, para marcar a palavra como usada
+       no tema certo mesmo quando ela é sorteada no "Misturar todos" */
+    var mine = theme.words.map(function(w){ return [w.word, w.category, w.hint, theme.id]; });
+    if (theme.id !== "biblico") return mine;
+    return WORDS.map(function(w){ return [w[0], w[1], w[2], theme.id]; }).concat(mine);
   }
   function poolFor(id){
     var pool = id === MIX_ID
@@ -1379,6 +1386,168 @@
   function activeWordsList(){ return poolFor(selectedThemeId); }
   function selectedLabel(){
     return selectedThemeId === MIX_ID ? "Mistura de temas" : (selectedTheme() || {}).name || "Bíblico";
+  }
+  function labelFor(id){
+    if (id === MIX_ID) return "Mistura de temas";
+    var theme = themeById(id);
+    return theme ? theme.name : selectedLabel();
+  }
+
+  /* ================= sorteio sem repetição =================
+     Nenhuma palavra repete nas rodadas seguintes da partida e nem nas
+     partidas seguintes: as palavras já sorteadas ficam guardadas neste
+     aparelho (localStorage), separadas por tema, e o sorteio só pega
+     palavra ainda não usada. Só quando o banco do tema acaba (todas já
+     usadas) o ciclo reinicia, embaralhando de novo e evitando repetir
+     logo de cara a última palavra do ciclo anterior, se houver outra.
+     No "Misturar todos", vale a união das usadas de todos os temas e a
+     palavra sorteada fica marcada no tema dela (e em qualquer outro tema
+     que tenha a mesma palavra), então ela também não volta ao jogar só
+     naquele tema. Palavra nova cadastrada entra no sorteio (ainda não
+     foi usada); palavra removida sai da lista de usadas. */
+  var USED_KEY = "gira-descobre-palavras-usadas-v1";
+  var usedByTheme = {}, lastWordKey = null, usedLoaded = false;
+
+  function wordKey(entry){ return normalize(entry[0]); }
+  function loadUsed(){
+    try{
+      var raw = window.localStorage.getItem(USED_KEY);
+      if (raw){
+        var data = JSON.parse(raw);
+        if (data && data.usedByTheme && typeof data.usedByTheme === "object"){
+          Object.keys(data.usedByTheme).forEach(function(id){
+            var list = data.usedByTheme[id];
+            if (Array.isArray(list))
+              usedByTheme[id] = list.filter(function(k){ return typeof k === "string" && k; });
+          });
+        }
+        if (data && typeof data.lastWordKey === "string" && data.lastWordKey)
+          lastWordKey = data.lastWordKey;
+      }
+    }catch(e){}
+    usedLoaded = true;
+    reconcileUsed(); saveUsed();
+  }
+  function saveUsed(){
+    if (!usedLoaded) return;
+    try{
+      window.localStorage.setItem(USED_KEY, JSON.stringify({
+        usedByTheme: usedByTheme, lastWordKey: lastWordKey
+      }));
+    }catch(e){}
+  }
+  /* mantém a lista de usadas em dia com os temas atuais: tira o que foi
+     removido (palavra ou tema excluído) e marca a mesma palavra como
+     usada em todos os temas que a contêm */
+  function reconcileUsed(){
+    if (!usedLoaded) return;
+    var next = {}, usedAnywhere = {};
+    themes.forEach(function(theme){
+      var inPool = {};
+      themePool(theme).forEach(function(entry){ inPool[wordKey(entry)] = true; });
+      var seen = {}, list = [];
+      (usedByTheme[theme.id] || []).forEach(function(key){
+        if (!inPool[key] || seen[key]) return;
+        seen[key] = true; list.push(key); usedAnywhere[key] = true;
+      });
+      if (list.length) next[theme.id] = list;
+    });
+    themes.forEach(function(theme){
+      themePool(theme).forEach(function(entry){
+        var key = wordKey(entry);
+        if (!usedAnywhere[key]) return;
+        if (!next[theme.id]) next[theme.id] = [];
+        if (next[theme.id].indexOf(key) < 0) next[theme.id].push(key);
+      });
+    });
+    usedByTheme = next;
+  }
+  function usedSetFor(id){
+    var set = {};
+    var ids = id === MIX_ID ? themes.map(function(t){ return t.id; }) : [id];
+    ids.forEach(function(themeId){
+      (usedByTheme[themeId] || []).forEach(function(key){ set[key] = true; });
+    });
+    return set;
+  }
+  function addUsedTo(themeId, key){
+    if (!usedByTheme[themeId]) usedByTheme[themeId] = [];
+    if (usedByTheme[themeId].indexOf(key) < 0) usedByTheme[themeId].push(key);
+  }
+  function markUsed(key){
+    themes.forEach(function(theme){
+      var contains = themePool(theme).some(function(entry){ return wordKey(entry) === key; });
+      if (contains) addUsedTo(theme.id, key);
+    });
+    lastWordKey = key;
+    saveUsed();
+  }
+  function clearUsedCycle(id){
+    if (id === MIX_ID) usedByTheme = {};
+    else delete usedByTheme[id];
+    saveUsed();
+  }
+  function avoidLastWord(candidates){
+    if (candidates.length < 2 || !lastWordKey) return candidates;
+    var filtered = candidates.filter(function(entry){ return wordKey(entry) !== lastWordKey; });
+    return filtered.length ? filtered : candidates;
+  }
+  /* sorteia a palavra da rodada já marcando como usada (na partida e no
+     aparelho), então pular a rodada, reiniciar ou fechar o jogo também
+     não faz a palavra voltar */
+  function drawNextWord(pool){
+    reconcileUsed();
+    var themeId = state.matchThemeId || selectedThemeId;
+    var used = usedSetFor(themeId);
+    var candidates = pool.filter(function(entry){
+      var key = wordKey(entry);
+      return !used[key] && !state.matchUsed[key];
+    });
+    if (!candidates.length){
+      var notInMatch = pool.filter(function(entry){ return !state.matchUsed[wordKey(entry)]; });
+      if (notInMatch.length){
+        /* banco do tema acabou: reinicia o ciclo (sem repetir na partida
+           e sem abrir o ciclo novo com a última palavra do anterior) */
+        clearUsedCycle(themeId);
+        candidates = notInMatch;
+      } else {
+        /* partida com mais rodadas que palavras no banco: repetir é
+           inevitável, então volta a palavra usada há mais tempo na
+           partida, nunca a última sorteada se houver alternativa */
+        var lastSeen = {};
+        state.matchHistory.forEach(function(key, i){ lastSeen[key] = i; });
+        candidates = pool.slice().sort(function(a, b){
+          var ka = wordKey(a), kb = wordKey(b);
+          return (lastSeen[ka] === undefined ? -1 : lastSeen[ka]) -
+                 (lastSeen[kb] === undefined ? -1 : lastSeen[kb]);
+        }).slice(0, 1);
+      }
+    }
+    candidates = avoidLastWord(candidates);
+    var entry = candidates[Math.floor(Math.random() * candidates.length)];
+    var key = wordKey(entry);
+    state.matchUsed[key] = true;
+    state.matchHistory.push(key);
+    markUsed(key);
+    return entry;
+  }
+  /* banco da partida em andamento: relê o tema da partida a cada rodada,
+     para palavra cadastrada/removida durante o jogo já valer na rodada
+     seguinte (trocar o tema escolhido só vale na próxima partida) */
+  function matchPool(){
+    var pool = null;
+    if (state.matchThemeId === MIX_ID) pool = poolFor(MIX_ID);
+    else if (themeById(state.matchThemeId)) pool = poolFor(state.matchThemeId);
+    if (pool && pool.length) state.activeWords = pool;
+    return state.activeWords;
+  }
+  function beginMatchWords(){
+    state.matchThemeId = selectedThemeId;
+    state.matchUsed = {};
+    state.matchHistory = [];
+    var pool = activeWordsList();
+    if (pool.length) state.activeWords = pool;
+    return pool;
   }
   function countLabel(n){
     return n + (n === 1 ? " palavra" : " palavras");
@@ -1638,13 +1807,20 @@
       hint: $("customHint").value.trim().slice(0, 140) || "Descubra a palavra escondida!"
     };
     var wasEditing = editingIndex >= 0;
+    /* mover/editar sem trocar a palavra mantém o "já usada" dela, para
+       ela não voltar no sorteio só porque mudou de tema */
+    var before = wasEditing ? editingTheme().words[editingIndex] : null;
+    var keepUsed = !!(before && normalize(before.word) === normalize(word) &&
+      usedSetFor(MIX_ID)[normalize(word)]);
     if (wasEditing && sameTheme) target.words[editingIndex] = entry;
     else {
       if (wasEditing) editingTheme().words.splice(editingIndex, 1);
       target.words.push(entry);
     }
     editingThemeId = target.id;
-    saveThemes(); resetWordForm();
+    saveThemes();
+    if (keepUsed){ addUsedTo(target.id, normalize(word)); saveUsed(); }
+    resetWordForm();
     $("wordThemeSelect").value = target.id;
     setFormMsg(wasEditing
       ? "“" + word + "” foi atualizada no tema " + target.name + " e já está salva."
@@ -1745,6 +1921,7 @@
   $("tabPlay2").addEventListener("click", closeWords);
   $("tabWords2").addEventListener("click", function(){ $("customWord").focus(); });
   loadThemes();
+  loadUsed();
   renderThemes();
 
   /* ================= teclado ================= */
@@ -1966,14 +2143,6 @@
   }
 
   /* ================= fluxo da partida ================= */
-  function shuffledDeck(){
-    var idx = state.activeWords.map(function(_, i){ return i; });
-    for (var i = idx.length - 1; i > 0; i--){
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
-    }
-    return idx;
-  }
   function startMatch(){
     var inputs = $("teamInputs").querySelectorAll("input");
     state.teams = [];
@@ -1988,8 +2157,8 @@
         "Cadastre as suas aqui — uma por rodada já resolve — e depois toque em “Jogar com este tema”.", "error");
       return;
     }
-    state.activeWords = pool;
-    state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+    beginMatchWords();
+    state.round = 1; state.starter = 0;
     $("setupScreen").classList.add("hidden");
     $("wordsScreen").classList.add("hidden");
     $("gameScreen").classList.remove("hidden");
@@ -1998,17 +2167,9 @@
     focusTurnAction();
   }
   function startRound(){
-    if (!state.deck.length){
-      state.deck = shuffledDeck();
-      // evita repetir a mesma palavra logo em seguida ao reembaralhar
-      if (state.deck.length > 1 && state.current &&
-          state.activeWords[state.deck[state.deck.length - 1]][0] === state.current[0]){
-        var tmp = state.deck[0];
-        state.deck[0] = state.deck[state.deck.length - 1];
-        state.deck[state.deck.length - 1] = tmp;
-      }
-    }
-    state.current = state.activeWords[state.deck.pop()];
+    /* sorteio sem repetição: nem nesta partida, nem nas anteriores,
+       até o banco do tema acabar e o ciclo reiniciar */
+    state.current = drawNextWord(matchPool());
     /* único ponto que limpa letras reveladas/tentadas: nova palavra/rodada
        (reiniciar a partida e jogar de novo também passam por aqui) */
     state.used = {}; state.revealed = {}; state.spinValue = null;
@@ -2017,7 +2178,7 @@
     state.turn = state.starter % state.teams.length;
     /* palavra curta (3 letras ou menos) já começa tendo que responder */
     state.phase = mustAnswer() ? "answer" : "spin";
-    $("themeBrand").textContent = "Tema: " + selectedLabel();
+    $("themeBrand").textContent = "Tema: " + labelFor(state.matchThemeId);
     $("catChip").textContent = state.current[1];
     $("hintText").innerHTML = "Dica: <b>" + esc(state.current[2]) + "</b>";
     $("valueChip").textContent = state.phase === "answer" ? leftChip() : "";
@@ -2226,9 +2387,8 @@
   }
   $("playAgainBtn").addEventListener("click", function(){
     state.teams.forEach(function(t){ t.score = 0; });
-    var pool = activeWordsList();
-    if (pool.length) state.activeWords = pool;
-    state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+    beginMatchWords();
+    state.round = 1; state.starter = 0;
     $("winnerOverlay").classList.add("hidden");
     startRound();
     focusTurnAction();
@@ -2278,9 +2438,8 @@
       "Os pontos de todas as equipes voltam a zero e o jogo recomeça na rodada 1.",
       function(){
         state.teams.forEach(function(t){ t.score = 0; });
-        var pool = activeWordsList();
-        if (pool.length) state.activeWords = pool;
-        state.round = 1; state.starter = 0; state.deck = shuffledDeck();
+        beginMatchWords();
+        state.round = 1; state.starter = 0;
         startRound();
         focusTurnAction();
       });
