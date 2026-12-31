@@ -750,6 +750,28 @@
     padding:8px 6px;font-size:.79rem;line-height:1.15;white-space:nowrap;gap:6px}
   html[data-hatch-target="tv"] #gameScreen .controls .btn svg{width:16px;height:16px}
   html[data-hatch-target="tv"] #gameScreen .controls #guessBtn{flex-grow:1.45}
+  /* quatro botões do operador numa linha só (responder, pular a palavra,
+     nova rodada, reiniciar): dividem a largura do painel sem se sobrepor,
+     com o texto quebrando dentro do próprio botão quando precisa */
+  #gameScreen .controls{flex-wrap:nowrap;gap:clamp(6px,1.2cqw,10px)}
+  #gameScreen .controls .btn{flex:1 1 0;min-width:0;padding:9px 10px;line-height:1.15;
+    font-size:clamp(.82rem,2.6cqh,1rem);white-space:normal;text-align:center}
+  #gameScreen .controls #guessBtn{flex-grow:1.4}
+  #gameScreen .controls #skipWordBtn{flex-grow:1.3;background:rgba(255,198,26,.16);color:#ffe27a;
+    box-shadow:inset 0 0 0 2px rgba(255,198,26,.6)}
+  #gameScreen .controls #skipWordBtn:hover:not(:disabled){background:rgba(255,198,26,.28)}
+  #gameScreen .controls #skipBtn{flex-grow:.95}
+  #gameScreen .controls #restartBtn{flex-grow:1.12}
+  #gameScreen .controls .btn:disabled{opacity:.45}
+  @media (max-width:560px){
+    html:not([data-hatch-target="tv"]) #gameScreen .controls{gap:6px}
+    html:not([data-hatch-target="tv"]) #gameScreen .controls .btn{padding:8px 4px;
+      font-size:.78rem;gap:5px}
+    html:not([data-hatch-target="tv"]) #gameScreen .controls .btn svg{width:15px;height:15px}
+  }
+  html[data-hatch-target="tv"] #gameScreen .controls .btn{white-space:normal;
+    font-size:.78rem;padding:7px 6px;gap:5px}
+  html[data-hatch-target="tv"] #gameScreen .controls .btn svg{width:15px;height:15px}
   @media (prefers-reduced-motion:reduce){
     .beams i,.stars i,.bulb,.wheel-mini .wheel-rotor,.modal .trophy,.status .dot,#guessBtn.must-answer{animation:none!important}
     .btn,.key,.team-card{transition:none}
@@ -971,6 +993,10 @@
           <button type="button" class="btn btn-pink" id="guessBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
             Responder a palavra
+          </button>
+          <button type="button" class="btn btn-ghost" id="skipWordBtn" aria-label="Pular esta palavra" title="Troca só a palavra, sem mudar rodada, placar nem a vez">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l7 7-7 7z" fill="currentColor" stroke="none"/><path d="M13 5l7 7-7 7z" fill="currentColor" stroke="none"/></svg>
+            Pular esta palavra
           </button>
           <button type="button" class="btn btn-ghost" id="skipBtn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5l8 7-8 7z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg>
@@ -1361,7 +1387,7 @@
     }catch(e){}
     /* palavra removida/editada/tema excluído: sai da lista de usadas;
        palavra nova que já foi usada em outro tema entra já marcada */
-    if (usedLoaded){ reconcileUsed(); saveUsed(); }
+    if (usedLoaded){ refreshUsedFromStorage(); reconcileUsed(); saveUsed(); }
   }
   function themePool(theme){
     /* o 4º item é o tema de origem, para marcar a palavra como usada
@@ -1404,35 +1430,84 @@
      palavra sorteada fica marcada no tema dela (e em qualquer outro tema
      que tenha a mesma palavra), então ela também não volta ao jogar só
      naquele tema. Palavra nova cadastrada entra no sorteio (ainda não
-     foi usada); palavra removida sai da lista de usadas. */
+     foi usada); palavra removida sai da lista de usadas.
+     A marcação acontece no sorteio (quando a palavra aparece no painel),
+     nunca só no fim da rodada: recarregar a página no meio da rodada,
+     reiniciar a partida, pular a rodada, voltar à tela inicial ou trocar
+     de tema e voltar não faz palavra já mostrada voltar. O histórico dos
+     últimos sorteios também fica guardado: quando o banco acaba e o ciclo
+     reinicia, as últimas palavras do ciclo anterior ficam "em espera" e
+     só voltam aos poucos, então nenhuma reaparece logo nas primeiras
+     rodadas do ciclo novo. */
   var USED_KEY = "gira-descobre-palavras-usadas-v1";
   var usedByTheme = {}, lastWordKey = null, usedLoaded = false;
+  var usedHistory = [], usedCooldown = [], usedUpdatedAt = 0;
 
   function wordKey(entry){ return normalize(entry[0]); }
+  function cleanKeyList(list){
+    return Array.isArray(list)
+      ? list.filter(function(k){ return typeof k === "string" && k; }) : [];
+  }
+  function adoptUsedData(data){
+    if (!data || typeof data !== "object") return false;
+    var next = {};
+    if (data.usedByTheme && typeof data.usedByTheme === "object"){
+      Object.keys(data.usedByTheme).forEach(function(id){
+        var list = cleanKeyList(data.usedByTheme[id]);
+        if (list.length) next[id] = list;
+      });
+    }
+    usedByTheme = next;
+    lastWordKey = (typeof data.lastWordKey === "string" && data.lastWordKey)
+      ? data.lastWordKey : null;
+    usedHistory = cleanKeyList(data.history).slice(-160);
+    usedCooldown = cleanKeyList(data.cooldown);
+    usedUpdatedAt = typeof data.updatedAt === "number" ? data.updatedAt : 0;
+    return true;
+  }
   function loadUsed(){
     try{
       var raw = window.localStorage.getItem(USED_KEY);
-      if (raw){
-        var data = JSON.parse(raw);
-        if (data && data.usedByTheme && typeof data.usedByTheme === "object"){
-          Object.keys(data.usedByTheme).forEach(function(id){
-            var list = data.usedByTheme[id];
-            if (Array.isArray(list))
-              usedByTheme[id] = list.filter(function(k){ return typeof k === "string" && k; });
-          });
-        }
-        if (data && typeof data.lastWordKey === "string" && data.lastWordKey)
-          lastWordKey = data.lastWordKey;
-      }
+      if (raw) adoptUsedData(JSON.parse(raw));
     }catch(e){}
     usedLoaded = true;
     reconcileUsed(); saveUsed();
   }
-  function saveUsed(){
+  /* outra aba/janela do mesmo aparelho pode ter sorteado palavras depois
+     desta: antes de sortear ou salvar, adota a lista mais nova guardada,
+     para não apagar as marcas dela nem repetir palavra que ela já usou */
+  function refreshUsedFromStorage(){
     if (!usedLoaded) return;
     try{
+      var raw = window.localStorage.getItem(USED_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data && typeof data.updatedAt === "number" && data.updatedAt > usedUpdatedAt){
+        adoptUsedData(data);
+        reconcileUsed();
+      }
+    }catch(e){}
+  }
+  window.addEventListener("storage", function(e){
+    if (e.key !== USED_KEY || !e.newValue || !usedLoaded) return;
+    try{
+      var data = JSON.parse(e.newValue);
+      if (data && typeof data.updatedAt === "number" && data.updatedAt > usedUpdatedAt){
+        adoptUsedData(data);
+        reconcileUsed();
+      }
+    }catch(err){}
+  });
+  function saveUsed(){
+    if (!usedLoaded) return;
+    /* sempre maior que o anterior, mesmo em sorteios no mesmo milissegundo,
+       para a outra aba reconhecer esta lista como a mais nova */
+    usedUpdatedAt = Math.max(Date.now(), usedUpdatedAt + 1);
+    try{
       window.localStorage.setItem(USED_KEY, JSON.stringify({
-        usedByTheme: usedByTheme, lastWordKey: lastWordKey
+        usedByTheme: usedByTheme, lastWordKey: lastWordKey,
+        history: usedHistory.slice(-160), cooldown: usedCooldown,
+        updatedAt: usedUpdatedAt
       }));
     }catch(e){}
   }
@@ -1475,14 +1550,33 @@
     if (usedByTheme[themeId].indexOf(key) < 0) usedByTheme[themeId].push(key);
   }
   function markUsed(key){
+    refreshUsedFromStorage();
     themes.forEach(function(theme){
       var contains = themePool(theme).some(function(entry){ return wordKey(entry) === key; });
       if (contains) addUsedTo(theme.id, key);
     });
     lastWordKey = key;
+    if (usedHistory[usedHistory.length - 1] !== key) usedHistory.push(key);
+    usedHistory = usedHistory.slice(-160);
+    usedCooldown = usedCooldown.filter(function(k){ return k !== key; });
     saveUsed();
   }
-  function clearUsedCycle(id){
+  function clearUsedCycle(id, pool){
+    /* fim do ciclo: as últimas palavras sorteadas entram numa "espera"
+       guardada no aparelho e só voltam aos poucos (uma a cada novo
+       sorteio, da mais antiga para a mais recente), para a palavra que
+       acabou de sair no fim do ciclo anterior não reaparecer logo nas
+       primeiras rodadas do ciclo novo */
+    var inPool = {};
+    (pool || []).forEach(function(entry){ inPool[wordKey(entry)] = true; });
+    var recent = [], seen = {};
+    for (var i = usedHistory.length - 1; i >= 0 && recent.length < 10; i--){
+      var key = usedHistory[i];
+      if (seen[key] || (pool && !inPool[key])) continue;
+      seen[key] = true; recent.unshift(key);
+    }
+    var maxCooldown = pool ? Math.max(0, pool.length - 1) : recent.length;
+    usedCooldown = recent.slice(-Math.min(10, maxCooldown));
     if (id === MIX_ID) usedByTheme = {};
     else delete usedByTheme[id];
     saveUsed();
@@ -1496,6 +1590,7 @@
      aparelho), então pular a rodada, reiniciar ou fechar o jogo também
      não faz a palavra voltar */
   function drawNextWord(pool){
+    refreshUsedFromStorage();
     reconcileUsed();
     var themeId = state.matchThemeId || selectedThemeId;
     var used = usedSetFor(themeId);
@@ -1507,8 +1602,8 @@
       var notInMatch = pool.filter(function(entry){ return !state.matchUsed[wordKey(entry)]; });
       if (notInMatch.length){
         /* banco do tema acabou: reinicia o ciclo (sem repetir na partida
-           e sem abrir o ciclo novo com a última palavra do anterior) */
-        clearUsedCycle(themeId);
+           e sem abrir o ciclo novo com as últimas palavras do anterior) */
+        clearUsedCycle(themeId, pool);
         candidates = notInMatch;
       } else {
         /* partida com mais rodadas que palavras no banco: repetir é
@@ -1523,11 +1618,31 @@
         }).slice(0, 1);
       }
     }
+    /* palavras "em espera" do ciclo anterior só voltam depois que as mais
+       antigas da espera saírem; se só restarem palavras em espera, libera
+       as mais antigas até sobrar candidata */
+    if (usedCooldown.length && candidates.length){
+      var cooled = {}, fresh = [];
+      var rebuildCooled = function(){
+        cooled = {};
+        usedCooldown.forEach(function(k){ cooled[k] = true; });
+        fresh = candidates.filter(function(entry){ return !cooled[wordKey(entry)]; });
+      };
+      rebuildCooled();
+      while (!fresh.length && usedCooldown.length){
+        usedCooldown.shift();
+        rebuildCooled();
+      }
+      if (fresh.length) candidates = fresh;
+    }
     candidates = avoidLastWord(candidates);
     var entry = candidates[Math.floor(Math.random() * candidates.length)];
     var key = wordKey(entry);
     state.matchUsed[key] = true;
     state.matchHistory.push(key);
+    /* cada novo sorteio libera a palavra mais antiga da espera; a marcação
+       abaixo já guarda a espera atualizada junto com a palavra sorteada */
+    if (usedCooldown.length) usedCooldown.shift();
     markUsed(key);
     return entry;
   }
@@ -2133,6 +2248,8 @@
     $("spinBtn").disabled = state.phase !== "spin";
     $("guessBtn").disabled = !(state.phase === "spin" || state.phase === "letter" || state.phase === "answer");
     $("guessBtn").classList.toggle("must-answer", state.phase === "answer");
+    $("skipWordBtn").disabled = !(state.phase === "spin" || state.phase === "letter" ||
+      state.phase === "answer");
     $("skipBtn").disabled = state.phase === "spinning" || state.phase === "busy" || state.phase === "over";
     $("restartBtn").disabled = state.phase === "spinning" || state.phase === "busy";
     $("wordsBtn").disabled = state.phase === "spinning" || state.phase === "busy";
@@ -2443,6 +2560,38 @@
         startRound();
         focusTurnAction();
       });
+  });
+
+  /* ---- pular esta palavra (botão do operador) ----
+     Troca só a palavra: rodada, placar, equipe da vez e equipe que
+     começou a rodada continuam os mesmos, e as letras zeram para a
+     palavra nova. A palavra pulada já foi marcada como usada quando foi
+     sorteada (marca de novo por segurança), então ela não volta neste
+     ciclo; a nova também já entra marcada ao ser sorteada. */
+  $("skipWordBtn").addEventListener("click", function(){
+    if (!(state.phase === "spin" || state.phase === "letter" || state.phase === "answer"))
+      return;
+    if (!$("guessOverlay").classList.contains("hidden") ||
+        !$("confirmOverlay").classList.contains("hidden")) return;
+    if (state.current){
+      state.matchUsed[wordKey(state.current)] = true;
+      markUsed(wordKey(state.current));
+    }
+    state.current = drawNextWord(matchPool());
+    state.used = {}; state.revealed = {}; state.spinValue = null;
+    renderedShown = {}; lastWordSignature = null;
+    state.phase = mustAnswer() ? "answer" : "spin";
+    $("themeBrand").textContent = "Tema: " + labelFor(state.matchThemeId);
+    $("catChip").textContent = state.current[1];
+    $("hintText").innerHTML = "Dica: <b>" + esc(state.current[2]) + "</b>";
+    $("valueChip").textContent = state.phase === "answer" ? leftChip() : "";
+    renderScoreboard(); renderWord(); syncControls();
+    sfx.pass();
+    setStatus("Palavra pulada! Nova palavra na rodada <b>" + state.round + "/" +
+      state.totalRounds + "</b>, sem mexer no placar. " +
+      (state.phase === "answer" ? answerStatus()
+        : teamName(state.turn) + ", gire a roda!"));
+    focusTurnAction();
   });
 
   /* ---- tela cheia ---- */
