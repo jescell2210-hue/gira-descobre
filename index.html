@@ -272,7 +272,7 @@
   .modal h2{margin:6px 0 8px;font-size:clamp(1.7rem,4.5vw,2.4rem);line-height:1.1}
   .modal p{color:var(--muted);font-weight:800;font-size:1.05rem;line-height:1.5;margin:8px 0}
   .modal .big-word{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(1.9rem,6vw,3rem);
-    color:var(--gold);letter-spacing:.06em;margin:10px 0 2px;line-height:1.15}
+    color:var(--gold);letter-spacing:.06em;margin:10px 0 2px;line-height:1.15;overflow-wrap:anywhere}
   .modal .btn-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:22px}
   .modal .btn-row .btn{min-height:58px;font-size:1.12rem;padding:13px 30px}
   .modal .trophy{width:96px;height:96px;margin:0 auto;color:var(--gold);
@@ -706,15 +706,19 @@
   #gameScreen .hint{flex:1 1 230px;min-width:0;line-height:1.32;
     font-size:clamp(.82rem,3.1cqh,1.14rem)}
   #gameScreen .word{flex:1 1 auto;min-height:0;align-content:safe center;align-items:center;
-    gap:clamp(6px,1.7cqh,14px) 20px;padding:clamp(4px,1.2cqh,12px) 2px}
-  #gameScreen .word-group{flex:none;gap:clamp(4px,1.1cqw,7px)}
+    gap:var(--row-gap,10px) var(--group-gap,20px);padding:clamp(4px,1.2cqh,12px) 2px}
+  #gameScreen .word-group{flex:none;gap:var(--tile-gap,7px)}
+  /* O tamanho do bloco é calculado em fitWord() a partir da largura e da
+     altura reais da área da palavra e da quantidade de letras: palavra
+     grande encolhe até caber inteira no painel (sem cortar a primeira nem
+     a última letra) e expressão quebra em linhas por palavra. Os valores
+     abaixo são só o ponto de partida antes do primeiro cálculo. */
   #gameScreen .tile{flex:none;
-    width:clamp(30px,min(5.4vw,8dvh),66px);width:min(66px,12.5cqw,12.6cqh);
-    height:clamp(40px,min(7vw,10dvh),84px);height:min(84px,15.8cqh);
-    font-size:clamp(1.15rem,4.6dvh,2.55rem);font-size:min(2.55rem,8.8cqh,7.4cqw)}
-  #gameScreen .word.long .tile{
-    width:min(52px,9.2cqw,9.6cqh);height:min(64px,12cqh);
-    font-size:min(2rem,6.8cqh,5.8cqw)}
+    width:var(--tile-w,min(66px,12.5cqw,12.6cqh));
+    height:var(--tile-h,min(84px,15.8cqh));
+    font-size:var(--tile-font,min(2.55rem,8.8cqh,7.4cqw));
+    border-radius:min(13px,calc(var(--tile-w,66px)*.22))}
+  #gameScreen .tile::after{height:max(3px,calc(var(--tile-h,84px)*.06))}
   #gameScreen .progress{flex:none;margin:0 0 clamp(5px,1.4cqh,12px);
     font-size:clamp(.78rem,2.7cqh,.95rem);line-height:1.3}
   @container (max-height:470px){
@@ -1876,6 +1880,89 @@
   function focusTurnAction(){
     $(state.phase === "answer" ? "guessBtn" : "spinBtn").focus();
   }
+  /* Dimensiona os blocos das letras para caberem INTEIROS na área da
+     palavra, qualquer que seja o tamanho dela: mede a largura e a altura
+     reais da área, simula como as palavras da expressão se distribuem em
+     linhas (quebra só entre palavras, nunca no meio de uma) e encolhe o
+     bloco até a maior escala em que largura e altura fecham. Assim uma
+     palavra de 10, 14 ou até 30 letras nunca estoura o painel cortando a
+     primeira/última letra, nem invade a dica ou o teclado — no notebook,
+     na TV e no celular, inclusive com zoom do navegador. */
+  function fitWord(){
+    var box = $("wordBox");
+    if (!box || !box.children.length) return;
+    var cs = window.getComputedStyle(box);
+    /* margem de segurança: clientWidth/Height arredondam para inteiro e a
+       quebra de linha do flex usa a largura fracionária real — sem a margem,
+       uma expressão no limite quebra uma linha a mais e invade o progresso */
+    var availW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 6;
+    var availH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+    if (!(availW > 0) || !(availH > 0)) return;
+    var board = box.parentElement;
+    var boardW = board ? board.clientWidth : availW;
+    var boardH = board ? board.clientHeight : availH;
+
+    var groups = [];
+    for (var i = 0; i < box.children.length; i++)
+      groups.push(box.children[i].children.length);
+    var longest = Math.max.apply(null, groups);
+
+    /* tamanho "cheio" do bloco (palavra curta continua grande como antes) */
+    var prefW = Math.min(66, boardW * 0.125, boardH * 0.126);
+    var prefH = Math.min(84, boardH * 0.158);
+    var gap = longest >= 16 ? 3 : longest >= 12 ? 4
+      : Math.max(4, Math.min(7, boardW * 0.011));
+    var groupGap = Math.max(12, Math.min(20, boardW * 0.035));
+    var rowGap = Math.max(6, Math.min(14, boardH * 0.017));
+
+    function fits(scale){
+      var w = prefW * scale, h = prefH * scale, rows = 1, lineW = 0;
+      for (var g = 0; g < groups.length; g++){
+        var gw = groups[g] * w + (groups[g] - 1) * gap;
+        if (gw > availW) return false; /* palavra sozinha não cabe na linha */
+        if (lineW > 0 && lineW + groupGap + gw > availW){ rows++; lineW = gw; }
+        else lineW = lineW > 0 ? lineW + groupGap + gw : gw;
+      }
+      return rows * h + (rows - 1) * rowGap <= availH;
+    }
+    var scale = 1;
+    if (!fits(1)){
+      var lo = 0.02, hi = 1;
+      for (var k = 0; k < 28; k++){
+        var mid = (lo + hi) / 2;
+        if (fits(mid)) lo = mid; else hi = mid;
+      }
+      scale = lo;
+    }
+    function apply(s){
+      var tileW = prefW * s, tileH = prefH * s;
+      box.style.setProperty("--tile-w", tileW.toFixed(2) + "px");
+      box.style.setProperty("--tile-h", tileH.toFixed(2) + "px");
+      box.style.setProperty("--tile-font",
+        Math.min(40.8, tileW * 0.62, tileH * 0.5).toFixed(2) + "px");
+    }
+    box.style.setProperty("--tile-gap", gap + "px");
+    box.style.setProperty("--group-gap", groupGap.toFixed(1) + "px");
+    box.style.setProperty("--row-gap", rowGap.toFixed(1) + "px");
+    apply(scale);
+    /* conferência no layout real: se mesmo assim transbordar (quebra de
+       linha diferente da simulada, fonte, arredondamento), encolhe mais um
+       pouco até caber — nunca fica por cima da dica, do progresso ou do
+       teclado, e nenhuma letra fica cortada na borda do painel */
+    for (var v = 0; v < 16 && scale > 0.05; v++){
+      if (box.scrollWidth <= box.clientWidth + 1 &&
+          box.scrollHeight <= box.clientHeight + 1) break;
+      scale *= 0.95;
+      apply(scale);
+    }
+  }
+  /* girar o aparelho, redimensionar a janela ou entrar em tela cheia
+     recalcula o bloco na hora, sem precisar redesenhar a palavra */
+  if (window.ResizeObserver){
+    new ResizeObserver(function(){ fitWord(); }).observe($("wordBox"));
+  } else {
+    window.addEventListener("resize", fitWord);
+  }
   function renderWord(){
     if (!state.current) return false;
     var word = state.current[0];
@@ -1888,6 +1975,7 @@
     }).join("");
     if (signature === lastWordSignature && box.children.length){
       $("progressText").textContent = shown + " de " + total + " letras descobertas";
+      fitWord();
       return shown === total;
     }
     lastWordSignature = signature;
@@ -1905,6 +1993,7 @@
       var base = baseLetter(c);
       if (isRevealed(base)) renderedShown[base] = true;
     });
+    fitWord();
     $("progressText").textContent = shown + " de " + total + " letras descobertas";
     return shown === total;
   }
