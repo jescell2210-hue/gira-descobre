@@ -689,6 +689,63 @@
   html[data-hatch-target="tv"] .theme-option .t-opt-count{font-size:.7rem}
   html[data-hatch-target="tv"] .start-btn{min-height:42px;margin-top:9px;font-size:1.08rem}
   html[data-hatch-target="tv"] .rule-note{margin-top:7px;padding:6px 10px;font-size:.78rem;line-height:1.35;border-radius:11px}
+  /* ---------- painel da partida: tudo dimensionado pela altura do painel ----------
+     Mensagem, categoria, dica, blocos, teclado e botões dividem a altura real
+     do painel (cqh), então nenhum bloco transborda por cima da dica — nem com
+     dica longa, nem em notebook/TV/celular de tela baixa. */
+  #gameScreen .board{container-type:size;display:flex;flex-direction:column;min-height:0;overflow:hidden;
+    padding:clamp(10px,2.2dvh,24px) clamp(14px,2.4vw,28px);
+    padding:clamp(9px,2.4cqh,24px) clamp(13px,3.4cqw,28px)}
+  #gameScreen .status{flex:none;min-height:0;padding:clamp(7px,1.7dvh,14px) 16px;
+    padding:clamp(6px,1.8cqh,14px) 16px;
+    font-size:clamp(.86rem,2.6dvh,1.28rem);font-size:clamp(.84rem,3.5cqh,1.28rem);line-height:1.28}
+  #gameScreen .cat-row{flex:none;display:flex;flex-wrap:wrap;align-items:center;
+    gap:clamp(5px,1.4cqh,10px) 12px;margin:clamp(7px,2cqh,16px) 0 0}
+  #gameScreen .cat-chip{flex:none;padding:clamp(4px,1.1cqh,7px) 15px;
+    font-size:clamp(.8rem,2.9cqh,.98rem);line-height:1.25}
+  #gameScreen .hint{flex:1 1 230px;min-width:0;line-height:1.32;
+    font-size:clamp(.82rem,3.1cqh,1.14rem)}
+  #gameScreen .word{flex:1 1 auto;min-height:0;align-content:safe center;align-items:center;
+    gap:clamp(6px,1.7cqh,14px) 20px;padding:clamp(4px,1.2cqh,12px) 2px}
+  #gameScreen .word-group{flex:none;gap:clamp(4px,1.1cqw,7px)}
+  #gameScreen .tile{flex:none;
+    width:clamp(30px,min(5.4vw,8dvh),66px);width:min(66px,12.5cqw,12.6cqh);
+    height:clamp(40px,min(7vw,10dvh),84px);height:min(84px,15.8cqh);
+    font-size:clamp(1.15rem,4.6dvh,2.55rem);font-size:min(2.55rem,8.8cqh,7.4cqw)}
+  #gameScreen .word.long .tile{
+    width:min(52px,9.2cqw,9.6cqh);height:min(64px,12cqh);
+    font-size:min(2rem,6.8cqh,5.8cqw)}
+  #gameScreen .progress{flex:none;margin:0 0 clamp(5px,1.4cqh,12px);
+    font-size:clamp(.78rem,2.7cqh,.95rem);line-height:1.3}
+  @container (max-height:470px){
+    #gameScreen .progress{display:none}
+  }
+  #gameScreen .keyboard{flex:none;gap:clamp(4px,1.3cqh,8px)}
+  #gameScreen .key{min-height:clamp(34px,7dvh,60px);min-height:clamp(29px,9.6cqh,60px);
+    font-size:clamp(1rem,4.6cqh,1.32rem)}
+  #gameScreen .controls{flex:none;margin-top:clamp(7px,2cqh,16px)}
+  #gameScreen .controls .btn{min-height:clamp(40px,7dvh,58px);min-height:clamp(38px,10cqh,58px)}
+  @media (max-width:560px){
+    html:not([data-hatch-target="tv"]) #gameScreen .brand{font-size:.94rem;gap:6px;min-width:0}
+    html:not([data-hatch-target="tv"]) #gameScreen .brand .mark{width:32px;height:32px;border-radius:9px}
+    html:not([data-hatch-target="tv"]) #gameScreen .round-pill{padding:5px 9px;font-size:.78rem}
+    html:not([data-hatch-target="tv"]) #gameScreen .icon-btn{width:35px;height:35px;flex:none}
+    html:not([data-hatch-target="tv"]) #gameScreen .topbar{gap:6px}
+    html:not([data-hatch-target="tv"]) #gameScreen .team-card{gap:4px;padding:7px 8px}
+    html:not([data-hatch-target="tv"]) #gameScreen .team-card .tname{font-size:.72rem}
+    html:not([data-hatch-target="tv"]) #gameScreen .team-card .tscore{font-size:1.14rem}
+    html:not([data-hatch-target="tv"]) #gameScreen .team-card .turn-tag{font-size:.57rem;padding:2px 5px}
+  }
+  /* TV: nome da equipe inteiro no placar, ícones sem texto por cima e
+     botões do painel numa linha só */
+  html[data-hatch-target="tv"] #gameScreen .words-top-btn{width:40px;padding:0}
+  html[data-hatch-target="tv"] #gameScreen .words-top-btn span{display:none}
+  html[data-hatch-target="tv"] #gameScreen .team-card .starter-tag{display:none}
+  html[data-hatch-target="tv"] #gameScreen .controls{flex-wrap:nowrap}
+  html[data-hatch-target="tv"] #gameScreen .controls .btn{flex:1 1 0;min-width:0;
+    padding:8px 6px;font-size:.79rem;line-height:1.15;white-space:nowrap;gap:6px}
+  html[data-hatch-target="tv"] #gameScreen .controls .btn svg{width:16px;height:16px}
+  html[data-hatch-target="tv"] #gameScreen .controls #guessBtn{flex-grow:1.45}
   @media (prefers-reduced-motion:reduce){
     .beams i,.stars i,.bulb,.wheel-mini .wheel-rotor,.modal .trophy,.status .dot,#guessBtn.must-answer{animation:none!important}
     .btn,.key,.team-card{transition:none}
