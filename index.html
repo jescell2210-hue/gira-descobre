@@ -252,6 +252,10 @@
   .controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
   .controls .btn{flex:1 1 auto;min-height:54px}
   .controls .btn svg{width:21px;height:21px}
+  /* faltando 3 letras ou menos a roda trava: o botão de responder chama a atenção */
+  #guessBtn.must-answer{animation:answerPulse 1s ease-in-out infinite alternate;
+    box-shadow:0 6px 0 #a81a4e,0 0 0 4px rgba(255,198,26,.9),0 16px 30px rgba(242,51,122,.45)}
+  @keyframes answerPulse{to{box-shadow:0 6px 0 #a81a4e,0 0 0 7px rgba(255,198,26,.55),0 16px 34px rgba(242,51,122,.6)}}
 
   /* ---------- modais ---------- */
   .overlay{position:fixed;inset:0;z-index:50;background:rgba(4,8,28,.78);backdrop-filter:blur(4px);
@@ -676,7 +680,7 @@
   html[data-hatch-target="tv"] .theme-option .t-opt-count{font-size:.7rem}
   html[data-hatch-target="tv"] .start-btn{min-height:42px;margin-top:9px;font-size:1.08rem}
   @media (prefers-reduced-motion:reduce){
-    .beams i,.stars i,.bulb,.wheel-mini .wheel-rotor,.modal .trophy,.status .dot{animation:none!important}
+    .beams i,.stars i,.bulb,.wheel-mini .wheel-rotor,.modal .trophy,.status .dot,#guessBtn.must-answer{animation:none!important}
     .btn,.key,.team-card{transition:none}
   }
 </style>
@@ -712,7 +716,7 @@
       <div class="steps">
         <div class="step"><b class="num">1</b><span>Gire a roda<small>Descubra quantos pontos vale cada letra</small></span></div>
         <div class="step"><b class="num">2</b><span>Escolha uma letra<small>Acertou, pontua e continua. Errou, passa a vez</small></span></div>
-        <div class="step"><b class="num">3</b><span>Responda a palavra<small>Quem descobrir ganha 300 pontos de bônus</small></span></div>
+        <div class="step"><b class="num">3</b><span>Responda a palavra<small>300 pontos de bônus. Faltando 3 letras, não gira mais: tem que responder</small></span></div>
       </div>
     </div>
 
@@ -1189,7 +1193,7 @@
   ];
   var state = {
     teamCount: 2, totalRounds: 5, round: 1, turn: 0, starter: 0,
-    teams: [], phase: "setup", // spin | spinning | letter | busy | roundEnd | over
+    teams: [], phase: "setup", // spin | spinning | letter | answer | busy | roundEnd | over
     current: null, used: {}, revealed: {}, spinValue: null,
     rotation: 0, deck: [], roundEarned: [], activeWords: WORDS
   };
@@ -1774,6 +1778,37 @@
   function isRevealed(letter){
     return !!(state.revealed[letter] || state.used[letter] === "hit");
   }
+  /* Regra: faltando 3 letras ou menos escondidas no painel, não pode mais
+     girar a roda — a equipe da vez tem que responder a palavra inteira.
+     Conta as casas ainda escondidas (letra repetida conta em cada casa). */
+  var ANSWER_AT = 3;
+  function hiddenCount(){
+    if (!state.current) return 0;
+    return wordLetters().filter(function(c){ return !isRevealed(baseLetter(c)); }).length;
+  }
+  function mustAnswer(){
+    var left = hiddenCount();
+    return left > 0 && left <= ANSWER_AT;
+  }
+  function leftLabel(){
+    var left = hiddenCount();
+    return left + (left === 1 ? " letra" : " letras");
+  }
+  function leftPhrase(so, lower){
+    var verb = hiddenCount() === 1 ? "Falta" : "Faltam";
+    if (lower) verb = verb.toLowerCase();
+    return verb + (so ? " só " : " ") + "<b>" + leftLabel() + "</b>";
+  }
+  function leftChip(){
+    return (hiddenCount() === 1 ? "Falta " : "Faltam ") + leftLabel() + ": responda!";
+  }
+  function answerStatus(){
+    return leftPhrase(true) + "! Não pode mais girar a roda: " +
+      teamName(state.turn) + " tem que <b>responder a palavra</b>.";
+  }
+  function focusTurnAction(){
+    $(state.phase === "answer" ? "guessBtn" : "spinBtn").focus();
+  }
   function renderWord(){
     if (!state.current) return false;
     var word = state.current[0];
@@ -1816,7 +1851,8 @@
   }
   function syncControls(){
     $("spinBtn").disabled = state.phase !== "spin";
-    $("guessBtn").disabled = !(state.phase === "spin" || state.phase === "letter");
+    $("guessBtn").disabled = !(state.phase === "spin" || state.phase === "letter" || state.phase === "answer");
+    $("guessBtn").classList.toggle("must-answer", state.phase === "answer");
     $("skipBtn").disabled = state.phase === "spinning" || state.phase === "busy" || state.phase === "over";
     $("restartBtn").disabled = state.phase === "spinning" || state.phase === "busy";
     $("wordsBtn").disabled = state.phase === "spinning" || state.phase === "busy";
@@ -1856,7 +1892,7 @@
     $("gameScreen").classList.remove("hidden");
     $("winnerOverlay").classList.add("hidden");
     startRound();
-    $("spinBtn").focus();
+    focusTurnAction();
   }
   function startRound(){
     if (!state.deck.length){
@@ -1876,21 +1912,26 @@
     renderedShown = {}; lastWordSignature = null;
     state.roundEarned = state.teams.map(function(){ return 0; });
     state.turn = state.starter % state.teams.length;
-    state.phase = "spin";
+    /* palavra curta (3 letras ou menos) já começa tendo que responder */
+    state.phase = mustAnswer() ? "answer" : "spin";
     $("themeBrand").textContent = "Tema: " + selectedLabel();
     $("catChip").textContent = state.current[1];
     $("hintText").innerHTML = "Dica: <b>" + esc(state.current[2]) + "</b>";
-    $("valueChip").textContent = "";
+    $("valueChip").textContent = state.phase === "answer" ? leftChip() : "";
     renderScoreboard(); renderWord(); syncControls();
-    setStatus(teamName(state.turn) + ", é a sua vez! Gire a roda.");
+    setStatus(state.phase === "answer" ? answerStatus()
+      : teamName(state.turn) + ", é a sua vez! Gire a roda.");
   }
   function nextTurn(){
     state.turn = (state.turn + 1) % state.teams.length;
-    state.phase = "spin"; state.spinValue = null;
-    $("valueChip").textContent = "";
+    /* se já faltam 3 letras ou menos, a próxima equipe também não gira:
+       ela tem que responder a palavra */
+    state.phase = mustAnswer() ? "answer" : "spin"; state.spinValue = null;
+    $("valueChip").textContent = state.phase === "answer" ? leftChip() : "";
     renderScoreboard(); syncControls();
-    setStatus(teamName(state.turn) + ", é a sua vez! Gire a roda.");
-    $("spinBtn").focus();
+    setStatus(state.phase === "answer" ? answerStatus()
+      : teamName(state.turn) + ", é a sua vez! Gire a roda.");
+    focusTurnAction();
   }
 
   /* ---- girar ---- */
@@ -1961,12 +2002,22 @@
         finishRound(state.turn, 200, "descobriu a última letra");
         return;
       }
-      state.phase = "spin"; state.spinValue = null;
-      $("valueChip").textContent = "";
-      setStatus("Muito bem, " + teamName(state.turn) + "! A letra <b>" + letter + "</b> aparece " +
-        count + (count === 1 ? " vez" : " vezes") + ": <b>+" + gained + " pontos</b>. Gire de novo ou responda a palavra!", "good");
+      var hitMsg = "Muito bem, " + teamName(state.turn) + "! A letra <b>" + letter + "</b> aparece " +
+        count + (count === 1 ? " vez" : " vezes") + ": <b>+" + gained + " pontos</b>. ";
+      state.spinValue = null;
+      if (mustAnswer()){
+        /* faltam 3 letras ou menos: a roda trava e tem que responder */
+        state.phase = "answer";
+        $("valueChip").textContent = leftChip();
+        setStatus(hitMsg + "Agora " + leftPhrase(true, true) + ": não pode mais girar a roda, " +
+          teamName(state.turn) + " tem que <b>responder a palavra</b>!", "good");
+      } else {
+        state.phase = "spin";
+        $("valueChip").textContent = "";
+        setStatus(hitMsg + "Gire de novo ou responda a palavra!", "good");
+      }
       syncControls();
-      $("spinBtn").focus();
+      focusTurnAction();
     } else {
       state.used[letter] = "miss";
       sfx.bad();
@@ -1978,8 +2029,10 @@
 
   /* ---- responder a palavra ---- */
   $("guessBtn").addEventListener("click", function(){
-    if (!(state.phase === "spin" || state.phase === "letter")) return;
-    $("guessSub").innerHTML = teamName(state.turn) + ", qual é a palavra? Se acertar, ganha " +
+    if (!(state.phase === "spin" || state.phase === "letter" || state.phase === "answer")) return;
+    $("guessSub").innerHTML = (state.phase === "answer"
+      ? leftPhrase(true) + " e não pode mais girar a roda. "
+      : "") + teamName(state.turn) + ", qual é a palavra? Se acertar, ganha " +
       "<b style='color:var(--gold)'>300 pontos</b> de bônus. Se errar, passa a vez!";
     $("guessInput").value = "";
     $("guessOverlay").classList.remove("hidden");
@@ -1989,7 +2042,11 @@
     $("guessOverlay").classList.add("hidden");
     renderWord(); renderKeyboard();
   }
-  $("guessCancel").addEventListener("click", closeGuess);
+  $("guessCancel").addEventListener("click", function(){
+    closeGuess();
+    /* voltar não destrava a roda: na fase de responder, o foco volta pro botão */
+    if (state.phase === "answer") $("guessBtn").focus();
+  });
   $("guessConfirm").addEventListener("click", submitGuess);
   $("guessInput").addEventListener("keydown", function(e){
     if (e.key === "Enter"){ e.preventDefault(); submitGuess(); }
@@ -2033,7 +2090,7 @@
     if (state.round >= state.totalRounds){ showWinner(); return; }
     state.round++; state.starter++;
     startRound();
-    $("spinBtn").focus();
+    focusTurnAction();
   });
   function showWinner(){
     state.phase = "over"; syncControls(); renderScoreboard();
@@ -2066,7 +2123,7 @@
     state.round = 1; state.starter = 0; state.deck = shuffledDeck();
     $("winnerOverlay").classList.add("hidden");
     startRound();
-    $("spinBtn").focus();
+    focusTurnAction();
   });
   $("changeTeamsBtn").addEventListener("click", function(){
     $("winnerOverlay").classList.add("hidden");
@@ -2105,7 +2162,7 @@
         if (last){ showWinner(); return; }
         state.round++; state.starter++;
         startRound();
-        $("spinBtn").focus();
+        focusTurnAction();
       });
   });
   $("restartBtn").addEventListener("click", function(){
@@ -2117,7 +2174,7 @@
         if (pool.length) state.activeWords = pool;
         state.round = 1; state.starter = 0; state.deck = shuffledDeck();
         startRound();
-        $("spinBtn").focus();
+        focusTurnAction();
       });
   });
 
