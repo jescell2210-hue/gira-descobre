@@ -1116,6 +1116,8 @@
   ];
 
   /* ================= roda ================= */
+  /* 3 fatias "Passa a vez" espaçadas (a cada 4 fatias), no lugar de valores
+     repetidos: todos os valores de 50 a 300 continuam na roda */
   var SEGMENTS = [
     {label:"50", value:50, color:"#2ea8ff"},
     {label:"200", value:200, color:"#ff4f8b"},
@@ -1123,11 +1125,11 @@
     {label:"100", value:100, color:"#2ee06f"},
     {label:"250", value:250, color:"#ff8a00"},
     {label:"150", value:150, color:"#00c2c8"},
-    {label:"100", value:100, color:"#6c5ce7"},
+    {label:"PASSA\nA VEZ", value:"pass", color:"#5b4bc4"},
     {label:"300", value:300, color:"#ffc61a"},
     {label:"50", value:50, color:"#9b5cff"},
     {label:"200", value:200, color:"#ff4757"},
-    {label:"100", value:100, color:"#1db954"},
+    {label:"PASSA\nA VEZ", value:"pass", color:"#5b4bc4"},
     {label:"150", value:150, color:"#ff6b35"}
   ];
   var SEG = 360 / SEGMENTS.length;
